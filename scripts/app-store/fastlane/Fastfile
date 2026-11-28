@@ -75,13 +75,13 @@ module RecollectAppReview
   end
 
   def self.assert_selected_build!(version, context)
-    selected = version.get_build
+    selected = selected_build(version)
     fail!("Draft does not contain the exact verified build") unless selected && selected.id == context.fetch("buildId") && selected.version == context.fetch("buildNumber")
     fail!("Draft release type changed") unless version.release_type == context.fetch("releaseType")
   end
 
   def self.assert_review_details!(version)
-    detail = version.fetch_app_store_review_detail
+    detail = review_detail(version)
     fail!("App Review contact details are incomplete") unless detail && CONTACT_FIELDS.all? { |field| !blank?(detail.public_send(field)) }
     fail!("App Review sign-in requirement is missing") if detail.demo_account_required.nil?
     if detail.demo_account_required
@@ -92,7 +92,7 @@ module RecollectAppReview
 
   def self.restore_missing_review_details!(baseline, target)
     source = assert_review_details!(baseline)
-    current = target.fetch_app_store_review_detail
+    current = review_detail(target)
     missing = REVIEW_FIELDS.each_with_object({}) do |field, attributes|
       value = source.public_send(field)
       attributes[field] = value if !blank?(value) && (current.nil? || blank?(current.public_send(field)))
@@ -104,6 +104,26 @@ module RecollectAppReview
     end
     # Attachment relationships are deliberately never written or deleted.
     assert_review_details!(target)
+  end
+
+  def self.optional_model(response)
+    # Spaceship 2.242.0's typed relationship getters call Models.parse even
+    # for Apple's valid { data: null } response, which raises "No data".
+    # Handle only that explicit successful null; malformed/error responses
+    # must not be mistaken for an absent build or review detail.
+    body = response.body
+    fail!("Unexpected optional App Store relationship response") unless response.status.to_i.between?(200, 299) && body.is_a?(Hash) && body.key?("data")
+    return nil if body.fetch("data").nil?
+    fail!("Unexpected optional App Store relationship response") unless body.fetch("data").is_a?(Hash)
+    response.to_models.first
+  end
+
+  def self.selected_build(version)
+    optional_model(Spaceship::ConnectAPI.get_build(app_store_version_id: version.id))
+  end
+
+  def self.review_detail(version)
+    optional_model(Spaceship::ConnectAPI.get_app_store_review_detail(app_store_version_id: version.id, includes: "appStoreReviewAttachments"))
   end
 
   def self.localization_map(version)
@@ -220,7 +240,7 @@ platform :ios do
     end
     RecollectAppReview.restore_missing_review_details!(baseline, target)
     target.update(attributes: { release_type: context.fetch("releaseType") }) unless target.release_type == context.fetch("releaseType")
-    selected = target.get_build
+    selected = RecollectAppReview.selected_build(target)
     target.select_build(build_id: context.fetch("buildId")) unless selected && selected.id == context.fetch("buildId")
     baseline, target = RecollectAppReview.find_versions(app, context)
     RecollectAppReview.assert_selected_build!(target, context)

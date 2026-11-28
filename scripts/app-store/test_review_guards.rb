@@ -1,5 +1,5 @@
 # Offline safety checks. No fastlane installation, Apple credentials, network,
-# or lane execution is needed: only the Fastfile's review routing helper runs.
+# or lane execution is needed: only the Fastfile's safety helpers run.
 module FastlaneCore
   module UI
     def self.user_error!(message)
@@ -10,6 +10,22 @@ end
 
 module Spaceship
   class ConnectAPI
+    class << self
+      attr_accessor :relationship_response, :relationship_error, :relationship_request
+
+      def get_build(**request)
+        self.relationship_request = request
+        raise relationship_error if relationship_error
+        relationship_response
+      end
+
+      def get_app_store_review_detail(**request)
+        self.relationship_request = request
+        raise relationship_error if relationship_error
+        relationship_response
+      end
+    end
+
     class ReviewSubmissionItem
       class << self
         attr_accessor :fixtures, :last_request
@@ -31,6 +47,13 @@ load File.expand_path("fastlane/Fastfile", __dir__)
 FakeSubmission = Struct.new(:id, :platform, :state, keyword_init: true)
 FakeVersion = Struct.new(:id, :app_version_state, :app_store_state, keyword_init: true)
 FakeItem = Struct.new(:app_store_version, :app_store_version_experiment, :app_store_product_page_version, :app_event, keyword_init: true)
+FakeResponse = Struct.new(:status, :body, :models, :parse_calls, keyword_init: true) do
+  def to_models
+    self.parse_calls = parse_calls.to_i + 1
+    raise "No data" if body["data"].nil? # Mirrors the pinned parser regression.
+    models
+  end
+end
 FakeApp = Struct.new(:id, :bundle_id, :submissions, keyword_init: true) do
   def get_review_submissions(filter:)
     raise "Expected iOS-scoped query" unless filter == { platform: "IOS" }
@@ -61,6 +84,51 @@ def assert_refused(fragment)
 end
 
 checks = {
+  "unselected draft build returns nil without invoking the null-unsafe parser" => lambda do
+    response = FakeResponse.new(status: 200, body: { "data" => nil })
+    Spaceship::ConnectAPI.relationship_error = nil
+    Spaceship::ConnectAPI.relationship_response = response
+    assert_equal(nil, RecollectAppReview.selected_build(FakeVersion.new(id: "new-draft")))
+    assert_equal({ app_store_version_id: "new-draft" }, Spaceship::ConnectAPI.relationship_request)
+    assert_equal(0, response.parse_calls.to_i)
+  end,
+  "missing review details return nil without invoking the null-unsafe parser" => lambda do
+    response = FakeResponse.new(status: 200, body: { "data" => nil })
+    Spaceship::ConnectAPI.relationship_response = response
+    assert_equal(nil, RecollectAppReview.review_detail(FakeVersion.new(id: "new-draft")))
+    assert_equal({ app_store_version_id: "new-draft", includes: "appStoreReviewAttachments" }, Spaceship::ConnectAPI.relationship_request)
+    assert_equal(0, response.parse_calls.to_i)
+  end,
+  "existing selected build is parsed normally" => lambda do
+    model = Object.new
+    response = FakeResponse.new(status: 200, body: { "data" => { "id" => "exact-build" } }, models: [model])
+    assert_equal(model, RecollectAppReview.optional_model(response))
+    assert_equal(1, response.parse_calls)
+  end,
+  "absent data key cannot be treated as an unselected build" => lambda do
+    response = FakeResponse.new(status: 200, body: {})
+    assert_refused("Unexpected optional") { RecollectAppReview.optional_model(response) }
+  end,
+  "error response cannot be treated as an absent relationship" => lambda do
+    response = FakeResponse.new(status: 403, body: { "data" => nil })
+    assert_refused("Unexpected optional") { RecollectAppReview.optional_model(response) }
+  end,
+  "unexpected collection response cannot be treated as an absent relationship" => lambda do
+    response = FakeResponse.new(status: 200, body: { "data" => [] })
+    assert_refused("Unexpected optional") { RecollectAppReview.optional_model(response) }
+  end,
+  "network and API exceptions remain errors" => lambda do
+    original = IOError.new("simulated transport failure")
+    Spaceship::ConnectAPI.relationship_error = original
+    begin
+      RecollectAppReview.selected_build(FakeVersion.new(id: "new-draft"))
+      raise "Expected transport exception"
+    rescue IOError => error
+      assert_equal(original, error)
+    ensure
+      Spaceship::ConnectAPI.relationship_error = nil
+    end
+  end,
   "fresh draft uses normal submission" => lambda do
     app, target, = fixture(version_state: "PREPARE_FOR_SUBMISSION")
     app.submissions = []

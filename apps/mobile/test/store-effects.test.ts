@@ -452,6 +452,7 @@ it('the clock still updates due-card state without a database edit or navigation
     dueCount: 0,
     hasCards: true,
     topCard: { id: future.id, question: future.front },
+    reviewCards: [{ id: card.id }, { id: future.id }],
   });
   const writes = rig.publishWidget.mock.calls.length;
   const selections = random.mock.calls.length;

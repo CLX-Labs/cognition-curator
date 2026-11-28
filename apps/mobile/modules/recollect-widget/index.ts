@@ -1,11 +1,20 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
+export interface WidgetCard {
+  id: string;
+  question: string;
+  answer: string;
+  deckName: string;
+}
+
 export interface WidgetSnapshot {
   ownerId: string;
   dueCount: number;
   hasCards: boolean;
   updatedAt: string;
-  topCard: { id: string; question: string; answer: string; deckName: string } | null;
+  topCard: WidgetCard | null;
+  /** Cached previews let the native timeline rotate without opening the app. */
+  reviewCards?: WidgetCard[];
 }
 
 interface WidgetNativeModule {

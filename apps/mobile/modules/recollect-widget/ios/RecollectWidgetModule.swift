@@ -25,20 +25,16 @@ public final class RecollectWidgetModule: Module {
         Self.reload()
         return
       }
-      guard json.utf8.count <= 131_072, let data = json.data(using: .utf8) else { throw Self.failure("Widget content is too large.") }
-      let snapshot = try JSONDecoder().decode(RecollectWidgetSnapshot.self, from: data)
-      guard snapshot.ownerId.lowercased() == defaults.string(forKey: RecollectWidgetStore.ownerKey),
-            UUID(uuidString: snapshot.ownerId) != nil, snapshot.dueCount >= 0,
-            snapshot.topCard.map({ UUID(uuidString: $0.id) != nil }) ?? true else {
-        throw Self.failure("Widget update does not match the active account.")
+      guard json.utf8.count <= RecollectWidgetSnapshot.maximumBytes,
+            let data = json.data(using: .utf8) else { throw Self.failure("Widget content is too large.") }
+      let snapshot = try RecollectWidgetSnapshot.decode(data,
+        activeOwner: defaults.string(forKey: RecollectWidgetStore.ownerKey))
+      let safeData = try JSONEncoder().encode(snapshot)
+      guard safeData.count <= RecollectWidgetSnapshot.maximumBytes else {
+        throw Self.failure("Widget content is too large.")
       }
-      let safeCard = snapshot.topCard.map {
-        RecollectWidgetCard(id: $0.id, question: String($0.question.prefix(500)), answer: String($0.answer.prefix(500)), deckName: String($0.deckName.prefix(100)))
-      }
-      let safeSnapshot = RecollectWidgetSnapshot(ownerId: snapshot.ownerId.lowercased(), dueCount: snapshot.dueCount,
-        hasCards: snapshot.hasCards, updatedAt: snapshot.updatedAt, topCard: safeCard)
       // One encoded value makes content updates atomic at the snapshot level.
-      defaults.set(try JSONEncoder().encode(safeSnapshot), forKey: RecollectWidgetStore.snapshotKey)
+      defaults.set(safeData, forKey: RecollectWidgetStore.snapshotKey)
       defaults.synchronize()
       Self.reload()
     }.runOnQueue(queue)

@@ -20,9 +20,9 @@ import {
 } from './repository';
 import { api, type AccountDeletionRecovery } from './api';
 import { SyncEngine } from './sync';
-import { publishWidget, setWidgetOwner } from '../modules/recollect-widget';
+import { publishWidget, setWidgetOwner, type WidgetCard } from '../modules/recollect-widget';
 import { WidgetCoordinator } from './widget-coordinator';
-import { selectWidgetCard, widgetCardPreview } from './widget-card';
+import { selectWidgetCard, widgetCardPreview, widgetReviewPool } from './widget-card';
 import { createRefreshQueue, shareSnapshot } from './store-refresh';
 
 const widgets = new WidgetCoordinator({ publishWidget, setWidgetOwner });
@@ -81,6 +81,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     data: LocalSnapshot;
     dueIds: string;
     widgetFallbackId: string | null;
+    widgetReviewCards: WidgetCard[];
   } | null>(null);
 
   const readSnapshot = useCallback(async () => {
@@ -95,11 +96,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // Due cards can change with the clock even when SQLite content is unchanged.
     if (previous && shared === previous.data && previous.dueIds !== dueIds) shared = { ...shared };
     const first = selectWidgetCard(next, due, previous?.widgetFallbackId);
+    const reviewCards = previous && previous.data.cards === shared.cards &&
+      previous.data.decks === shared.decks && previous.dueIds === dueIds
+      ? previous.widgetReviewCards
+      : widgetReviewPool(next, due);
     snapshot.current = {
       repository: current,
       data: shared,
       dueIds,
       widgetFallbackId: due.length ? null : (first?.id ?? null),
+      widgetReviewCards: reviewCards,
     };
     setData(shared);
     // Native widget work must not block hydration, editing, or synchronization.
@@ -109,6 +115,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         dueCount: due.length,
         hasCards: next.cards.length > 0,
         updatedAt: new Date().toISOString(),
+        reviewCards,
         topCard: first
           ? widgetCardPreview(
               first,

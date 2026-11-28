@@ -103,6 +103,7 @@ jobs:
           node-version-file: .nvmrc
       - run: node apps/mobile/modules/legacy-storage/verify-models.cjs
       - run: swift test --package-path apps/mobile/modules/legacy-storage
+      - run: swift test --package-path apps/mobile/modules/recollect-widget
       - name: Typecheck Home Screen and Control Center widgets
         run: |
           xcrun swiftc -typecheck -parse-as-library \

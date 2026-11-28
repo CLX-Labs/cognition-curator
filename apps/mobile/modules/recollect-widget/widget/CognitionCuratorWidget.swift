@@ -5,6 +5,13 @@ import WidgetKit
 private struct ReviewEntry: TimelineEntry {
   let date: Date
   let snapshot: RecollectWidgetSnapshot?
+  let card: RecollectWidgetCard?
+
+  init(date: Date, snapshot: RecollectWidgetSnapshot?) {
+    self.date = date
+    self.snapshot = snapshot
+    self.card = snapshot?.card(for: date)
+  }
 }
 
 private struct ReviewProvider: TimelineProvider {
@@ -13,33 +20,42 @@ private struct ReviewProvider: TimelineProvider {
     completion(ReviewEntry(date: Date(), snapshot: RecollectWidgetStore.read()))
   }
   func getTimeline(in context: Context, completion: @escaping (Timeline<ReviewEntry>) -> Void) {
-    let now = Date()
-    completion(Timeline(entries: [ReviewEntry(date: now, snapshot: RecollectWidgetStore.read())], policy: .after(now.addingTimeInterval(900))))
+    let snapshot = RecollectWidgetStore.read()
+    let entries = RecollectWidgetSchedule.dates(startingAt: Date()).map {
+      ReviewEntry(date: $0, snapshot: snapshot)
+    }
+    completion(Timeline(entries: entries, policy: .atEnd))
   }
 }
 
 private struct ReviewWidgetView: View {
   let entry: ReviewEntry
   var body: some View {
+    // Future timeline entries may have been produced before a sign-out/account switch.
+    // Recheck ownership whenever WidgetKit renders one, in addition to clearing/reloading.
+    let snapshot = entry.snapshot.flatMap {
+      RecollectWidgetStore.isCurrentOwner($0.ownerId) ? $0 : nil
+    }
+    let card = snapshot == nil ? nil : entry.card
     VStack(alignment: .leading, spacing: 10) {
       HStack {
         Image(systemName: "brain.head.profile")
         Text("Recollect").fontWeight(.semibold)
         Spacer()
-        if let snapshot = entry.snapshot { Text("\(snapshot.dueCount) due").font(.caption).foregroundStyle(.secondary) }
+        if let snapshot { Text("\(snapshot.dueCount) due").font(.caption).foregroundStyle(.secondary) }
       }
-      if let card = entry.snapshot?.topCard {
+      if let card {
         Text(card.question).font(.headline).lineLimit(5).minimumScaleFactor(0.8).privacySensitive()
         Spacer(minLength: 0)
         Text(card.deckName).font(.caption).foregroundStyle(.secondary).lineLimit(1).privacySensitive()
       } else {
-        Text(entry.snapshot == nil ? "Open Recollect to sign in" : "Ready for your next review").font(.headline)
+        Text(snapshot == nil ? "Open Recollect to sign in" : "Ready for your next review").font(.headline)
         Spacer(minLength: 0)
         Text("Tap to study").font(.caption).foregroundStyle(.secondary)
       }
     }
     .containerBackground(Color(.systemBackground), for: .widget)
-    .widgetURL(URL(string: entry.snapshot?.topCard.map { "cognitioncurator://review/\($0.id)" } ?? "cognitioncurator://review"))
+    .widgetURL(URL(string: card.map { "cognitioncurator://review/\($0.id)" } ?? "cognitioncurator://review"))
   }
 }
 
@@ -49,7 +65,7 @@ struct CognitionCuratorWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: ReviewProvider()) { ReviewWidgetView(entry: $0) }
       .configurationDisplayName("Flashcard Review")
-      .description("Open your next review and see your latest due count.")
+      .description("A new question each day, with your latest due count.")
       .supportedFamilies([.systemSmall, .systemMedium])
   }
 }

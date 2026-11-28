@@ -1,7 +1,12 @@
 import { expect, it, vi } from 'vitest';
 import type { Card, Deck } from '@recollect/contracts';
 import { initialSchedule } from '@recollect/scheduler';
-import { selectWidgetCard, widgetCardPreview } from '../src/widget-card';
+import {
+  selectWidgetCard,
+  widgetCardPreview,
+  widgetReviewPool,
+  WIDGET_REVIEW_CARD_LIMIT,
+} from '../src/widget-card';
 
 const timestamp = '2026-10-25T12:00:00.000Z';
 const deck: Deck = {
@@ -74,4 +79,57 @@ it('bounds multilingual card previews before the native widget payload limit wit
   expect(preview.deckName).toBe('🌱'.repeat(100));
   expect(preview.id).toBe(first.id);
   expect(Buffer.byteLength(JSON.stringify(preview))).toBeLessThan(131_072);
+});
+
+it('caches distinct live cards for daily rotation, including saved cards when their deck is paused', () => {
+  const removedDeck = { ...deck, id: 'removed-deck', deletedAt: timestamp };
+  const pool = widgetReviewPool({
+    decks: [deck, removedDeck],
+    cards: [second, first, first, { ...card('deleted'), deletedAt: timestamp },
+      { ...card('orphan'), deckId: 'missing' }, { ...card('removed'), deckId: removedDeck.id }],
+  }, []);
+  expect(pool.map((preview) => preview.id)).toEqual([first.id, second.id]);
+  expect(pool[0]).toMatchObject({ question: first.front, deckName: deck.name });
+  expect(widgetReviewPool({ decks: [], cards: [first] }, [])).toEqual([]);
+});
+
+it('keeps the rotation order stable across database ordering changes and reflects content edits', () => {
+  const before = widgetReviewPool(library, []);
+  expect(widgetReviewPool({ ...library, cards: [second, first] }, [])).toEqual(before);
+  const edited = { ...second, front: 'Updated question' };
+  expect(widgetReviewPool({ ...library, cards: [edited, first] }, [edited])).toEqual([
+    { ...before[1], question: edited.front }, before[0],
+  ]);
+});
+
+it('reserves bounded cache space for due cards before filling it with the saved-card fallback', () => {
+  const cards = Array.from({ length: 30 }, (_, index) => card(String(index).padStart(2, '0')));
+  const due = [cards[29]!, cards[28]!];
+  const pool = widgetReviewPool({ decks: [deck], cards }, due);
+  expect(pool).toHaveLength(WIDGET_REVIEW_CARD_LIMIT);
+  expect(pool.slice(0, 2).map((preview) => preview.id)).toEqual(['28', '29']);
+  expect(pool.some((preview) => preview.id === '00')).toBe(true);
+  expect(widgetReviewPool({ decks: [deck], cards: [first] }, [card('outside-library')]))
+    .toEqual([widgetCardPreview(first, deck.name)]);
+});
+
+it('fits the entire rotation and legacy fallback under the native byte limit with worst-case escaped text', () => {
+  const cards = Array.from({ length: 30 }, (_, index) => ({
+    ...card(`00000000-0000-4000-8000-${String(index).padStart(12, '0')}`),
+    front: '\u0000'.repeat(20_000),
+    back: '\u0000'.repeat(20_000),
+  }));
+  const reviewCards = widgetReviewPool({
+    decks: [{ ...deck, name: '\u0000'.repeat(200) }], cards,
+  }, cards);
+  const payload = {
+    ownerId: '00000000-0000-4000-8000-000000000000',
+    dueCount: cards.length,
+    hasCards: true,
+    updatedAt: timestamp,
+    topCard: reviewCards[0],
+    reviewCards,
+  };
+  expect(reviewCards).toHaveLength(WIDGET_REVIEW_CARD_LIMIT);
+  expect(Buffer.byteLength(JSON.stringify(payload))).toBeLessThan(131_072);
 });

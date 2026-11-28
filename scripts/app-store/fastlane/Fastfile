@@ -1,0 +1,271 @@
+require "json"
+require "spaceship"
+
+# CI prepares a draft, independently verifies it, then invokes submit_review.
+# Never upload metadata through deliver: its metadata uploader can remove review
+# attachments when an attachment file is not supplied.
+module RecollectAppReview
+  APP_ID = "6749138102"
+  BUNDLE_ID = "collect.software.cognition-curator"
+  PLATFORM = "IOS"
+  MUTABLE_STATES = %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED INVALID_BINARY].freeze
+  SUBMITTED_STATES = %w[WAITING_FOR_REVIEW IN_REVIEW PENDING_APPLE_RELEASE PENDING_DEVELOPER_RELEASE ACCEPTED PROCESSING_FOR_DISTRIBUTION PROCESSING_FOR_APP_STORE READY_FOR_DISTRIBUTION READY_FOR_SALE].freeze
+  ACTIVE_STATES = (MUTABLE_STATES + %w[READY_FOR_REVIEW WAITING_FOR_REVIEW IN_REVIEW PENDING_APPLE_RELEASE PENDING_DEVELOPER_RELEASE ACCEPTED PROCESSING_FOR_DISTRIBUTION PROCESSING_FOR_APP_STORE WAITING_FOR_EXPORT_COMPLIANCE PENDING_CONTRACT PREORDER_READY_FOR_SALE]).freeze
+  REVIEW_FIELDS = %i[contact_first_name contact_last_name contact_phone contact_email demo_account_required demo_account_name demo_account_password notes].freeze
+  CONTACT_FIELDS = %i[contact_first_name contact_last_name contact_phone contact_email].freeze
+  LOCALIZATION_FIELDS = %i[description keywords marketing_url promotional_text support_url].freeze
+
+  def self.fail!(message)
+    FastlaneCore::UI.user_error!(message)
+  end
+
+  def self.blank?(value)
+    value.nil? || (value.is_a?(String) && value.strip.empty?)
+  end
+
+  def self.load_context
+    fail!("App Store submission must run through GitHub Actions") unless ENV["GITHUB_ACTIONS"] == "true"
+    context = JSON.parse(File.read(ENV.fetch("APP_STORE_CONTEXT_PATH")))
+    required = %w[appId bundleIdentifier version buildId buildNumber baselineVersionId releaseType releaseNotes]
+    fail!("Incomplete App Store review context") unless context.is_a?(Hash) && required.all? { |key| context.key?(key) }
+    fail!("Unexpected App Store app") unless context["appId"].to_s == APP_ID && context["bundleIdentifier"] == BUNDLE_ID
+    fail!("Invalid exact marketing version") unless context["version"].is_a?(String) && context["version"].match?(/\A\d+\.\d+\.\d+\z/)
+    fail!("Invalid exact build number") unless context["buildNumber"].to_s.match?(/\A\d+(?:\.\d+){0,2}\z/)
+    fail!("Missing exact Apple resource IDs") if blank?(context["buildId"]) || blank?(context["baselineVersionId"])
+    fail!("Only release after approval is supported") unless context["releaseType"] == "AFTER_APPROVAL"
+    notes = context["releaseNotes"]
+    fail!("Release notes must contain nonempty localized text") unless notes.is_a?(Hash) && !notes.empty? && notes.all? { |locale, text| locale.is_a?(String) && text.is_a?(String) && !text.strip.empty? && text.length <= 4000 }
+    context["appId"] = context["appId"].to_s
+    context["buildNumber"] = context["buildNumber"].to_s
+    context
+  rescue JSON::ParserError
+    fail!("Invalid JSON in App Store review context")
+  end
+
+  def self.connect(context)
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(filepath: ENV.fetch("APP_STORE_API_KEY_PATH"))
+    app = Spaceship::ConnectAPI::App.get(app_id: context.fetch("appId"), includes: nil)
+    fail!("App ID and bundle identifier do not match") unless app && app.id == APP_ID && app.bundle_id == BUNDLE_ID
+    build = Spaceship::ConnectAPI::Build.get(build_id: context.fetch("buildId"), includes: "app,preReleaseVersion")
+    fail!("Exact uploaded build was not found") unless build && build.id == context.fetch("buildId")
+    fail!("Uploaded build belongs to a different app/version") unless build.app_id == APP_ID && build.bundle_id == BUNDLE_ID && build.app_version == context.fetch("version") && build.version == context.fetch("buildNumber") && build.platform == PLATFORM
+    fail!("Exact uploaded build is not valid for submission") unless build.processing_state == "VALID" && build.expired == false
+    [app, build]
+  end
+
+  def self.state(version)
+    version.app_version_state || version.app_store_state
+  end
+
+  def self.versions(app)
+    app.get_app_store_versions(filter: { platform: PLATFORM })
+  end
+
+  def self.find_versions(app, context)
+    all = versions(app)
+    baseline = all.find { |version| version.id == context.fetch("baselineVersionId") }
+    fail!("Approved baseline version does not belong to this app") unless baseline && %w[READY_FOR_DISTRIBUTION READY_FOR_SALE].include?(state(baseline))
+    target_matches = all.select { |version| version.version_string == context.fetch("version") }
+    fail!("More than one target App Store version exists") if target_matches.length > 1
+    target = target_matches.first
+    fail!("Target version must differ from the approved baseline") if target && target.id == baseline.id
+    conflicts = all.select { |version| version.id != target&.id && ACTIVE_STATES.include?(state(version)) }
+    fail!("Another App Store draft or review is already active; refusing to replace it") unless conflicts.empty?
+    [baseline, target]
+  end
+
+  def self.assert_selected_build!(version, context)
+    selected = version.get_build
+    fail!("Draft does not contain the exact verified build") unless selected && selected.id == context.fetch("buildId") && selected.version == context.fetch("buildNumber")
+    fail!("Draft release type changed") unless version.release_type == context.fetch("releaseType")
+  end
+
+  def self.assert_review_details!(version)
+    detail = version.fetch_app_store_review_detail
+    fail!("App Review contact details are incomplete") unless detail && CONTACT_FIELDS.all? { |field| !blank?(detail.public_send(field)) }
+    fail!("App Review sign-in requirement is missing") if detail.demo_account_required.nil?
+    if detail.demo_account_required
+      fail!("App Review demo account is incomplete") if blank?(detail.demo_account_name) || blank?(detail.demo_account_password)
+    end
+    detail
+  end
+
+  def self.restore_missing_review_details!(baseline, target)
+    source = assert_review_details!(baseline)
+    current = target.fetch_app_store_review_detail
+    missing = REVIEW_FIELDS.each_with_object({}) do |field, attributes|
+      value = source.public_send(field)
+      attributes[field] = value if !blank?(value) && (current.nil? || blank?(current.public_send(field)))
+    end
+    if current.nil?
+      target.create_app_store_review_detail(attributes: missing)
+    elsif !missing.empty?
+      current.update(attributes: missing)
+    end
+    # Attachment relationships are deliberately never written or deleted.
+    assert_review_details!(target)
+  end
+
+  def self.localization_map(version)
+    localizations = version.get_app_store_version_localizations
+    fail!("App Store version has no localizations") if localizations.empty?
+    fail!("Duplicate App Store locale") unless localizations.map(&:locale).uniq.length == localizations.length
+    localizations.to_h { |localization| [localization.locale, localization] }
+  end
+
+  def self.screenshot_manifest(localization)
+    localization.get_app_screenshot_sets(includes: "appScreenshots").each_with_object({}) do |set, manifest|
+      screenshots = set.app_screenshots || []
+      next if screenshots.empty?
+      fail!("Inherited screenshots are not completely processed") unless screenshots.all?(&:complete?)
+      fail!("Inherited screenshot checksum is missing") if screenshots.any? { |screenshot| blank?(screenshot.source_file_checksum) }
+      manifest[set.screenshot_display_type] = screenshots.map { |screenshot| [screenshot.source_file_checksum, screenshot.file_name, screenshot.file_size] }
+    end
+  end
+
+  def self.assert_inherited_content!(baseline, target, context, check_notes: true)
+    source = localization_map(baseline)
+    destination = localization_map(target)
+    fail!("Draft localizations differ from the approved version") unless source.keys.sort == destination.keys.sort
+    fail!("Release notes contain a locale absent from the approved version") unless (context.fetch("releaseNotes").keys - source.keys).empty?
+    source.each do |locale, localization|
+      draft = destination.fetch(locale)
+      fail!("Approved listing metadata changed for #{locale}") unless LOCALIZATION_FIELDS.all? { |field| localization.public_send(field) == draft.public_send(field) }
+      baseline_screenshots = screenshot_manifest(localization)
+      fail!("Approved screenshots are missing for #{locale}") if baseline_screenshots.empty?
+      fail!("Draft screenshots differ from the approved version for #{locale}") unless baseline_screenshots == screenshot_manifest(draft)
+      notes = context.fetch("releaseNotes")[locale]
+      fail!("Draft release notes do not match the verified release") if check_notes && notes && draft.whats_new != notes
+    end
+    destination
+  end
+
+  def self.assert_submittable!(version)
+    fail!("Target version is not an editable draft") unless MUTABLE_STATES.include?(state(version))
+  end
+
+  def self.review_route(app, target)
+    fail!("Review submission belongs to a different app") unless app.id == APP_ID && app.bundle_id == BUNDLE_ID
+    # Use app-scoped, all-page retrieval; an unrelated active submission must
+    # never be discarded or folded into this release.
+    active = app.get_review_submissions(filter: { platform: PLATFORM }).reject { |submission| submission.state == "COMPLETE" }
+    fail!("Multiple active review submissions exist") if active.length > 1
+    if active.empty?
+      fail!("Target review state has no matching active submission") unless MUTABLE_STATES.include?(state(target))
+      return [:new, nil]
+    end
+    submission = active.first
+    fail!("Review submission platform does not match iOS") unless submission.platform == PLATFORM
+    fail!("Review submission has no resource ID") if blank?(submission.id)
+    items = Spaceship::ConnectAPI::ReviewSubmissionItem.all(
+      review_submission_id: submission.id,
+      includes: "appStoreVersion,appStoreVersionExperiment,appCustomProductPageVersion,appEvent"
+    )
+    if submission.state == "READY_FOR_REVIEW" && items.empty? && MUTABLE_STATES.include?(state(target))
+      return [:new, submission]
+    end
+    fail!("Existing review submission must contain only the exact target version") unless items.length == 1
+    item = items.first
+    exact_version = item.app_store_version
+    other_content = [item.app_store_version_experiment, item.app_store_product_page_version, item.app_event]
+    fail!("Existing review item is not exclusively the exact target version") unless exact_version && exact_version.id == target.id && other_content.all?(&:nil?)
+    case submission.state
+    when "READY_FOR_REVIEW"
+      fail!("Version and review submission states do not match") unless state(target) == "READY_FOR_REVIEW"
+      [:resume, submission]
+    when "WAITING_FOR_REVIEW", "IN_REVIEW"
+      fail!("Version and review submission states do not match") unless state(target) == submission.state
+      [:queued, submission]
+    else
+      fail!("Existing review submission is not safe to resume")
+    end
+  end
+end
+
+default_platform(:ios)
+
+platform :ios do
+  desc "Prepare the exact uploaded build without replacing approved listing assets"
+  lane :prepare_review do
+    context = RecollectAppReview.load_context
+    app, = RecollectAppReview.connect(context)
+    baseline, target = RecollectAppReview.find_versions(app, context)
+    if target && RecollectAppReview::SUBMITTED_STATES.include?(RecollectAppReview.state(target))
+      RecollectAppReview.assert_selected_build!(target, context)
+      RecollectAppReview.review_route(app, target) if %w[WAITING_FOR_REVIEW IN_REVIEW].include?(RecollectAppReview.state(target))
+      UI.success("Exact App Store build is already submitted or released")
+      next
+    end
+    if target && RecollectAppReview.state(target) == "READY_FOR_REVIEW"
+      RecollectAppReview.assert_selected_build!(target, context)
+      RecollectAppReview.assert_inherited_content!(baseline, target, context)
+      RecollectAppReview.assert_review_details!(target)
+      RecollectAppReview.review_route(app, target)
+      UI.success("Exact existing review submission is ready for verified resumption")
+      next
+    end
+    if target.nil?
+      # All existing versions were checked above; do not let ensure_version!
+      # rename an unrelated editable version.
+      app.ensure_version!(context.fetch("version"), platform: RecollectAppReview::PLATFORM)
+      baseline, target = RecollectAppReview.find_versions(app, context)
+      RecollectAppReview.fail!("Apple did not create the exact target draft") unless target
+    end
+    RecollectAppReview.assert_submittable!(target)
+    RecollectAppReview.review_route(app, target)
+    localizations = RecollectAppReview.assert_inherited_content!(baseline, target, context, check_notes: false)
+    context.fetch("releaseNotes").each do |locale, notes|
+      localization = localizations.fetch(locale)
+      localization.update(attributes: { whats_new: notes }) unless localization.whats_new == notes
+    end
+    RecollectAppReview.restore_missing_review_details!(baseline, target)
+    target.update(attributes: { release_type: context.fetch("releaseType") }) unless target.release_type == context.fetch("releaseType")
+    selected = target.get_build
+    target.select_build(build_id: context.fetch("buildId")) unless selected && selected.id == context.fetch("buildId")
+    baseline, target = RecollectAppReview.find_versions(app, context)
+    RecollectAppReview.assert_selected_build!(target, context)
+    RecollectAppReview.assert_inherited_content!(baseline, target, context)
+    UI.success("Exact draft prepared; CI must verify it before submission")
+  end
+
+  desc "Submit the independently verified exact App Store draft for review"
+  lane :submit_review do
+    context = RecollectAppReview.load_context
+    app, = RecollectAppReview.connect(context)
+    baseline, target = RecollectAppReview.find_versions(app, context)
+    RecollectAppReview.fail!("Exact target draft does not exist") unless target
+    RecollectAppReview.assert_selected_build!(target, context)
+    if RecollectAppReview::SUBMITTED_STATES.include?(RecollectAppReview.state(target))
+      RecollectAppReview.review_route(app, target) if %w[WAITING_FOR_REVIEW IN_REVIEW].include?(RecollectAppReview.state(target))
+      UI.success("Exact App Store build is already submitted or released")
+      next
+    end
+    RecollectAppReview.assert_inherited_content!(baseline, target, context)
+    RecollectAppReview.assert_review_details!(target)
+    route, submission = RecollectAppReview.review_route(app, target)
+    if route == :resume
+      # A previous deliver run already added this one verified version. Submit
+      # that same submission; never delete its item or create another one.
+      submission.submit_for_review
+      UI.success("Resumed the exact existing App Store review submission")
+      next
+    end
+    RecollectAppReview.assert_submittable!(target)
+    # deliver's exact version/build lookup is guarded above. Keep all metadata
+    # upload paths disabled to preserve listing assets and review attachments.
+    deliver(
+      api_key_path: ENV.fetch("APP_STORE_API_KEY_PATH"),
+      app_identifier: context.fetch("bundleIdentifier"),
+      app_version: context.fetch("version"),
+      build_number: context.fetch("buildNumber"),
+      platform: "ios",
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      skip_metadata: true,
+      skip_app_version_update: true,
+      submit_for_review: true,
+      force: true,
+      precheck_include_in_app_purchases: false
+    )
+  end
+end

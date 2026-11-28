@@ -1,0 +1,57 @@
+name: Recollect App Store review
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Exact successfully uploaded native release tag (recollect/vX.Y.Z)
+        type: string
+        required: true
+      submit_for_review:
+        description: Prepare the exact build and submit it for App Review (false runs read-only preflight)
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recollect-app-store-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: main
+    env:
+      CI: '1'
+      APP_STORE_RELEASE_TAG: ${{ inputs.release_tag }}
+      APP_STORE_SUBMIT_FOR_REVIEW: ${{ inputs.submit_for_review && 'true' || 'false' }}
+      FASTLANE_SKIP_UPDATE_CHECK: '1'
+      FASTLANE_OPT_OUT_USAGE: '1'
+      BUNDLE_GEMFILE: ${{ github.workspace }}/scripts/app-store/Gemfile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        with:
+          ruby-version: '3.3'
+          bundler: '2.6.9'
+      - name: Install pinned submission tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/recollect-release-tools" eas-cli@24.12.1
+          export BUNDLE_PATH="$RUNNER_TEMP/recollect-review-gems"
+          echo "EAS_CLI_ROOT=$RUNNER_TEMP/recollect-release-tools/node_modules/eas-cli" >> "$GITHUB_ENV"
+          echo "BUNDLE_PATH=$BUNDLE_PATH" >> "$GITHUB_ENV"
+          bundle install --jobs 4 --retry 3
+      - name: Verify and submit the exact uploaded build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: node scripts/app-store-review.mjs

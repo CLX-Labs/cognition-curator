@@ -38,6 +38,16 @@ Native releases also use EAS `--local` on that runner, with the existing managed
 
 Both native workflows prefetch the installed React Native version's official debug and release dependency archives with bounded retries and SHA-256 verification before CocoaPods runs. The workspace pins React and native peer packages to Expo SDK 57-compatible versions to avoid conflicting auto-installed copies. Local build failures expose only capped, filtered technical errors; raw output and credential material are not published.
 
+## App Review through CI/CD
+
+After the native upload succeeds and its annotated `recollect/vX.Y.Z` release tag exists, run **Recollect App Store review** on `main` with that exact `release_tag`. Leave `submit_for_review` false for a read-only preflight, or set it true for an authorized App Review submission. This workflow promotes the already uploaded binary; it does not build another app or publish an OTA.
+
+CI verifies the tag's signed-upload proof, app identity, exact marketing version/build number, Apple processing and export-compliance state. It reuses Recollect's assigned EAS-managed App Store Connect key with Admin or App Manager permission. No additional permanent credential is required. Private key material exists only in memory and a temporary runner file that is removed after the job.
+
+The preparation lane preserves the approved listing text, screenshot checksums/order, and private App Review information. It updates the exact version's committed release notes, selects its verified build, and retains release after approval. An independent API check must pass before the submission lane runs. CI confirms the resulting Apple review state rather than treating a TestFlight upload as a review submission. A retry may resume only an existing review submission containing exactly this App Store version; unrelated drafts or review items are preserved.
+
+Add reviewed localized notes to `scripts/app-store/release-notes.json` for each native version before dispatching. The workflow refuses superseded native tags, unrelated drafts, changed approved assets, incomplete contact information, and unverified builds. Keep agreement acceptance and account-wide commercial changes separate from this promotion workflow.
+
 ## Operational verification
 
 The public website deployment last recorded before the launch-copy update was Netlify `6ae10686a6d66236429082f9`, published October 27, 2026 from the editorial website changes merged in `9eb469b`. Netlify lists `recollect-support` and `recollect-waitlist` as active forms with detection enabled. No support message was submitted as a test. This document is not part of the published static directory.

@@ -57,6 +57,9 @@ jobs:
       - run: npm test
       - run: npm run test:benchmarks
       - run: node --test scripts/test-release-pipeline.mjs
+      - run: node --test scripts/test-app-store-auth.mjs scripts/test-app-store-review.mjs
+      - run: ruby -c scripts/app-store/fastlane/Fastfile
+      - run: ruby scripts/app-store/test_review_guards.rb
       - run: node --test scripts/test-release-delivery.mjs
       - run: node --test scripts/test-local-ios-release.mjs
       - run: node --test scripts/test-prepare-ios-dependencies.mjs

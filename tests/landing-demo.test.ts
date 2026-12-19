@@ -103,14 +103,14 @@ function setup(
   const downloadLinks = [new Element(), new Element()];
   downloadLinks.forEach((link) => {
     link.href = 'https://apps.apple.com/app/id6749138102';
-    link.textContent = 'Download on the App Store ↗';
+    link.textContent = 'Download on the App Store';
   });
   const availability = [new Element()];
   const downloadNote = new Element();
-  availability[0]!.textContent = 'Now on the App Store';
-  downloadNote.textContent = 'Available for iPhone and iPad. Requires iOS 18.4 or later.';
-  el('download-faq').textContent = 'Yes. Recollect is available on the App Store for iPhone and iPad. Download it and start with a deck that catches your eye.';
-  el('availability-description').textContent = 'Pick your first deck. Follow a curiosity. Recollect is ready when you are.';
+  availability[0]!.textContent = 'Available for iPhone and iPad';
+  downloadNote.textContent = 'Requires iOS or iPadOS 18.4 or later.';
+  el('download-faq').textContent = 'Yes. Recollect is available on the App Store for iPhone and iPad.';
+  el('availability-description').textContent = 'Pick your first deck and start practicing.';
   const selectors: Record<string, Element[]> = {
     '[data-deck]': deckButtons,
     '[data-demo-deck]': tiles,
@@ -369,20 +369,20 @@ describe('landing public download configuration', () => {
   it.each([
     {
       url: 'https://testflight.apple.com/join/Example1',
-      label: 'Join the iPhone beta ↗',
+      label: 'Join the iPhone beta',
       note: 'Available in TestFlight for iPhone.',
       availability: 'In beta for iPhone',
       faq: 'Recollect is available to test on iPhone through TestFlight. Use “Join the iPhone beta” to check whether places are available.',
       description:
-        'Try Recollect on iPhone through TestFlight, or join the waitlist for availability updates.',
+        'Try Recollect on iPhone through TestFlight.',
     },
     {
       url: 'https://apps.apple.com/us/app/recollect/id123456',
-      label: 'Download on the App Store ↗',
-      note: 'Available for iPhone and iPad. Requires iOS 18.4 or later.',
-      availability: 'Now on the App Store',
-      faq: 'Yes. Recollect is available on the App Store for iPhone and iPad. Download it and start with a deck that catches your eye.',
-      description: 'Pick your first deck. Follow a curiosity. Recollect is ready when you are.',
+      label: 'Download on the App Store',
+      note: 'Requires iOS or iPadOS 18.4 or later.',
+      availability: 'Available for iPhone and iPad',
+      faq: 'Yes. Recollect is available on the App Store for iPhone and iPad.',
+      description: 'Pick your first deck and start practicing.',
     },
   ])(
     'uses an official public Apple link: $url',
@@ -413,12 +413,12 @@ describe('landing public download configuration', () => {
     'javascript:alert(1)',
   ])('keeps the static App Store link for unsafe or missing configuration: %s', (downloadUrl) => {
     const page = setup({ downloadUrl });
-    expect(page.downloadLinks.every((link) => link.href === 'https://apps.apple.com/app/id6749138102' && link.textContent === 'Download on the App Store ↗')).toBe(true);
-    expect(page.downloadNote.textContent).toBe('Available for iPhone and iPad. Requires iOS 18.4 or later.');
-    expect(page.availability[0]!.textContent).toBe('Now on the App Store');
-    expect(page.el('download-faq').textContent).toBe('Yes. Recollect is available on the App Store for iPhone and iPad. Download it and start with a deck that catches your eye.');
+    expect(page.downloadLinks.every((link) => link.href === 'https://apps.apple.com/app/id6749138102' && link.textContent === 'Download on the App Store')).toBe(true);
+    expect(page.downloadNote.textContent).toBe('Requires iOS or iPadOS 18.4 or later.');
+    expect(page.availability[0]!.textContent).toBe('Available for iPhone and iPad');
+    expect(page.el('download-faq').textContent).toBe('Yes. Recollect is available on the App Store for iPhone and iPad.');
     expect(page.el('availability-description').textContent).toBe(
-      'Pick your first deck. Follow a curiosity. Recollect is ready when you are.',
+      'Pick your first deck and start practicing.',
     );
     expect(page.el('demo-answer').hidden).toBe(true);
   });
@@ -433,7 +433,7 @@ describe('landing public download configuration', () => {
       'available to test on iPhone through TestFlight',
     );
     expect(page.el('availability-description').textContent).toBe(
-      'Try Recollect on iPhone through TestFlight, or join the waitlist for availability updates.',
+      'Try Recollect on iPhone through TestFlight.',
     );
     expect(page.el('year').textContent).toBe(String(new Date().getFullYear()));
   });

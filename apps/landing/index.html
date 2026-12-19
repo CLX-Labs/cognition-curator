@@ -16,7 +16,7 @@
     <meta property="og:title" content="Recollect — Flashcards for curious minds" />
     <meta
       property="og:description"
-      content="Discover a deck. Make it yours. Remember a little more. Now on the App Store for iPhone and iPad."
+      content="Pick a ready-made deck or turn a topic into flashcards. Recollect is available for iPhone and iPad."
     />
     <meta property="og:image" content="https://recollect-ai.netlify.app/assets/app-icon.png" />
     <meta name="twitter:card" content="summary" />
@@ -46,43 +46,27 @@
         ><a href="#questions">Good questions</a>
       </nav>
       <a class="editorial-button nav-cta" href="https://apps.apple.com/app/id6749138102" data-download-link
-        >Download on the App Store <span aria-hidden="true">↗</span></a
+        >Download on the App Store</a
       >
     </header>
 
     <main id="main">
       <section class="editorial-hero wrap" aria-labelledby="hero-title">
-        <div class="hero-issue">
-          <span><i class="status-dot" aria-hidden="true"></i>FLASHCARDS FOR CURIOUS MINDS</span
-          ><span data-availability>Now on the App Store</span>
-        </div>
         <div class="editorial-hero-grid">
           <div class="editorial-hero-copy">
-            <span class="small-index">A LITTLE EVERY DAY. A LITTLE MORE THAT STAYS.</span>
-            <h1 id="hero-title">
-              Curiosity,<br />with <em>staying<br />power.</em>
-            </h1>
+            <p class="hero-issue" data-availability>Available for iPhone and iPad</p>
+            <h1 id="hero-title">Curiosity,<br />with <em>staying power.</em></h1>
             <p>
-              Flashcards for whatever sparks your curiosity. Pick a ready-made deck or make your
-              own, then practice at your own pace.
+              Pick a ready-made deck or turn a topic into flashcards. Recollect brings back the
+              cards you’re unsure about sooner.
             </p>
             <div class="editorial-actions">
               <a class="editorial-button" href="https://apps.apple.com/app/id6749138102" data-download-link
-                >Download on the App Store <span aria-hidden="true">↗</span></a
-              ><a class="quiet-link" href="#try">Try a card <span aria-hidden="true">↗</span></a>
-            </div>
-            <div class="hero-side-note">
-              <span class="tiny-asterisk" aria-hidden="true">✳</span
-              ><span
-                >For your next trip. Your latest rabbit hole.<br />The things you’d like to
-                keep.</span
-              >
+                >Download on the App Store</a
+              ><a class="quiet-link" href="#try">Try a card</a>
             </div>
           </div>
           <div class="practice-poster" id="try">
-            <div class="poster-topline">
-              <span>THE EVERYDAY CAN BE EXTRAORDINARY.</span><span aria-hidden="true">↗</span>
-            </div>
             <svg class="poster-orbit" viewBox="0 0 600 680" fill="none" aria-hidden="true">
               <g stroke="currentColor" stroke-width="1.2">
                 <ellipse cx="300" cy="335" rx="257" ry="290" transform="rotate(-28 300 335)" />
@@ -98,8 +82,15 @@
               />
             </svg>
             <div class="demo-stage">
-              <div class="demo-meta">
-                <span id="demo-deck">Italian for travel</span><span id="demo-counter">01 / 03</span>
+              <div class="demo-top">
+                <div class="demo-meta">
+                  <span id="demo-deck">Italian for travel</span><span id="demo-counter">01 / 03</span>
+                </div>
+                <div class="hero-deck-switcher" role="group" aria-label="Choose an example deck">
+                  <button type="button" data-deck="italian" aria-pressed="true" disabled>Italian</button>
+                  <button type="button" data-deck="science" aria-pressed="false" disabled>Physics</button>
+                  <button type="button" data-deck="ideas" aria-pressed="false" disabled>Fallacies</button>
+                </div>
               </div>
               <div class="editorial-card-stack">
                 <div class="stack-sheet stack-sheet-one" aria-hidden="true"></div>
@@ -112,11 +103,7 @@
                   aria-pressed="false"
                   disabled
                 >
-                  <span class="try-card-top"
-                    ><span>RECOLLECT / FIELD NOTES</span><span aria-hidden="true">✳</span></span
-                  >
                   <span class="try-card-body"
-                    ><span class="card-language">A MOMENT OF DISCOVERY</span
                     ><span id="demo-front">Buongiorno</span
                     ><span id="demo-prompt">How would you greet a new day?</span
                     ><span id="demo-answer" hidden
@@ -124,10 +111,7 @@
                       ><span id="demo-back">Good morning; hello during the day.</span></span
                     ></span
                   >
-                  <span class="try-card-bottom"
-                    ><span id="demo-flip-label">Show answer</span
-                    ><span aria-hidden="true">↻</span></span
-                  >
+                  <span class="try-card-bottom"><span id="demo-flip-label">Show answer</span></span>
                 </button>
               </div>
               <div class="demo-progress-track">
@@ -143,35 +127,20 @@
               <div class="demo-response">
                 <button type="button" data-confidence="unsure" disabled>
                   <span aria-hidden="true">←</span> Not sure</button
-                ><span class="response-divider" aria-hidden="true"></span
-                ><button type="button" data-confidence="known" disabled>
+                >
+                <button type="button" data-confidence="known" disabled>
                   I remember <span aria-hidden="true">→</span>
                 </button>
               </div>
               <p id="demo-feedback" class="demo-feedback" aria-hidden="true"></p>
               <p class="sr-only" id="demo-announcement" aria-live="polite" aria-atomic="true"></p>
-            </div>
-            <div class="poster-footer">
-              <span>TAP TO FLIP. LEFT: NOT SURE. RIGHT: I REMEMBER.</span><span>↔</span>
+              <p class="preview-disclosure">
+                Swipe left if you’re unsure or right if you remember. This preview doesn’t save your choices.
+                <noscript>Enable JavaScript to try the sample cards.</noscript>
+              </p>
             </div>
           </div>
         </div>
-        <div class="hero-colophon">
-          <span>FOLLOW A THREAD. FIND SOMETHING GOOD.</span>
-          <div class="hero-deck-switcher" role="group" aria-label="Choose an example deck">
-            <button type="button" data-deck="italian" aria-pressed="true" disabled>
-              01 / Italian</button
-            ><button type="button" data-deck="science" aria-pressed="false" disabled>
-              02 / Physics</button
-            ><button type="button" data-deck="ideas" aria-pressed="false" disabled>
-              03 / Fallacies
-            </button>
-          </div>
-        </div>
-        <p class="preview-disclosure">
-          Try three sample cards from each deck. Your choices here aren’t saved.
-          <noscript>Enable JavaScript to flip and explore the cards.</noscript>
-        </p>
       </section>
 
       <section class="collection-section wrap" id="collection" aria-labelledby="collection-title">
@@ -291,7 +260,7 @@
             Marketplace.<br />Artwork is a preview; deck covers in the app may differ.
           </p>
           <a class="quiet-link" href="https://apps.apple.com/app/id6749138102" data-download-link
-            >Download on the App Store <span aria-hidden="true">↗</span></a
+            >Download on the App Store</a
           >
         </div>
       </section>
@@ -424,8 +393,7 @@
             <details>
               <summary>Can I download Recollect today?<span aria-hidden="true">+</span></summary>
               <p id="download-faq">
-                Yes. Recollect is available on the App Store for iPhone and iPad. Download it and
-                start with a deck that catches your eye.
+                Yes. Recollect is available on the App Store for iPhone and iPad.
               </p>
             </details>
           </div>
@@ -441,13 +409,13 @@
             <div>
               <h2 id="closing-title">Make a little<br /><em>room for curiosity.</em></h2>
               <p id="availability-description">
-                Pick your first deck. Follow a curiosity. Recollect is ready when you are.
+                Pick your first deck and start practicing.
               </p>
               <a class="editorial-button closing-download" href="https://apps.apple.com/app/id6749138102" data-download-link
-                >Download on the App Store <span aria-hidden="true">↗</span></a
+                >Download on the App Store</a
               >
               <span class="closing-small" data-download-note
-                >Available for iPhone and iPad. Requires iOS 18.4 or later.</span
+                >Requires iOS or iPadOS 18.4 or later.</span
               >
             </div>
             <form
@@ -470,8 +438,8 @@
                   >Leave this empty: <input name="website" tabindex="-1" autocomplete="off"
                 /></label>
               </p>
-              <h3 id="updates-title">Keep following the thread.</h3>
-              <p class="updates-intro">Hear about new decks and what’s next for Recollect. Signing up is optional.</p>
+              <h3 id="updates-title">Get Recollect updates</h3>
+              <p class="updates-intro">Hear about new decks and features by email.</p>
               <fieldset id="waitlist-fields">
                 <legend class="sr-only">Get new decks and Recollect updates</legend>
                 <label for="waitlist-email">Your email</label
@@ -493,10 +461,10 @@
                   <option value="ideas">Ideas &amp; general knowledge</option>
                   <option value="other">Something else</option></select
                 ><button class="editorial-button" id="waitlist-submit" type="submit">
-                  Keep me posted <span aria-hidden="true">↗</span>
+                  Sign up for updates
                 </button>
                 <p class="waitlist-note" id="waitlist-note">
-                  New decks and Recollect updates by email. <a href="/privacy/">Privacy policy</a>
+                  <a href="/privacy/">Privacy policy</a>
                 </p>
               </fieldset>
               <p class="waitlist-status" id="waitlist-status" role="status" tabindex="-1"></p>

@@ -101,7 +101,7 @@ Drawings are SVG sources in `scripts/generate-cover-art.mjs`, exported as white 
 - **Today.** One big cover at a time, the week as bars, one button. An empty library offers starter subjects the same way.
 - **Library.** Covers in a grid, or a shelf per category. System search, pull to refresh, long press for a deck's menu. Discover is the other segment.
 - **Create.** The topic is typed onto the cover it will become. Where the cards go and how many are two menus; a new topic always starts a new deck. AI permission is asked in a sheet the first time, before anything is sent. Suggestions are cards side by side: tap to keep or leave, pencil to edit.
-- **Progress.** A recall ring, four figures as small covers, the weeks as bars. Card by card is its own list.
+- **Progress.** A recall ring, four figures as small covers, the weeks as bars. On iOS the range is a glass pill beside the title (`pour-choices.tsx`) that pours into a drop per range; Android keeps its segmented row. Card by card is its own list.
 - **Deck.** The cover, two figures, review, and one line per card with the time until it returns.
 - **Writing a card.** The question on the deck's colour, the answer on the page, as in review.
 - **You.** A system settings page. Sync issues, recovery, AI permission, version and account deletion are pages of their own.
@@ -140,6 +140,7 @@ The way out appears after 0.7 seconds (`EXIT_DELAY` in `session-complete.tsx`). 
 
 - Covers give under the finger, lean as they pass in the carousel, and arrive one after another once.
 - Bars grow from their baseline and review segments fill.
+- On iOS, the Progress ring, figures and weeks move to the new range.
 - Blank cards are dealt while suggestions are written.
 
 With Reduce Motion on, everything appears in its final place, and presses dim instead of shrinking.

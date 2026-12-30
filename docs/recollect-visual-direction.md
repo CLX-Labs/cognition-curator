@@ -21,13 +21,38 @@ The website is **artful and editorial**, with expressive typography and asymmetr
 
 ## Mobile app
 
-**The Shelf.** Every deck has a real cover, and covers carry the app. Interface chrome is white, ink and one gray surface; colour comes from decks. There are no bordered cards, uppercase mono labels, or decorative patterns.
+**The Shelf, as a native app.** Every deck has a real cover, and covers carry the app. Everything around them is the system's: its bars, sheets, menus, forms, symbols and type. It is a fun app, not a reading app.
+
+### Rules
+
+- **System first.** Use Expo UI (SwiftUI) or a system presentation for any control. Draw with React Native only what the system does not have: covers, the review card and its gesture, posters and the session finish.
+- **One page, one job.** A page that is not a list is `fixed`: one composition sized to the space between the bars, on every supported iPhone. Only lists scroll.
+- **Show it.** Prefer a number, ring, cover, symbol or colour to a sentence. A page has at most one line of explanation. VoiceOver labels say in words what the picture shows.
+- **Required wording stays.** Consent, privacy, legal and destructive wording is complete and unchanged in meaning. It lives in section footers, sheets and system alerts, next to the control it describes.
 
 ### Type and colour
 
-Archivo is the only typeface, in three widths: expanded for screen titles, normal for interface text, condensed for covers, questions and large figures. Files, axis values and the licence are in `apps/mobile/assets/fonts`. Fonts load at runtime through the existing Expo font module, so the installed iOS runtime is preserved for OTA delivery. The app icon and native splash are unchanged.
+Archivo, in three cuts, is for covers and questions (condensed), page titles (expanded) and figures and answers. Interface text is the system font. Files and the licence are in `apps/mobile/assets/fonts`; they load at runtime.
 
-Interface tokens (colours, radii, font roles) are in `apps/mobile/src/brand.ts`. Ink fills mark a selection; blue `#1D47C9` marks the one main action on a page.
+Interface tokens are in `apps/mobile/src/brand.ts`. Chrome is white, ink and one gray surface; blue `#1D47C9` marks the one main action and the current tab. On a deck's colour the main action takes the deck's text colour. The app is light only.
+
+### Structure
+
+| Piece                                              | File                     | Built with                                           |
+| -------------------------------------------------- | ------------------------ | ---------------------------------------------------- |
+| Tab bar                                            | `app/(tabs)/_layout.tsx` | expo-router native tabs, with what is due as a badge |
+| Navigation bar, toolbar, menus, search             | `header.tsx`             | native stack and `Stack.Toolbar`                     |
+| Buttons, segmented control, pull-down menus        | `controls.tsx`           | Expo UI                                              |
+| Form pages: account, settings, sharing, publishing | `form.tsx`               | Expo UI `Form`                                       |
+| Sheets over a page                                 | `sheet.tsx`              | Expo UI `BottomSheet` with detents                   |
+| Sheets that are pages                              | `sheet-routes.ts`        | native stack `modal` and `formSheet`                 |
+| Long press on a cover                              | `context-menu.tsx`       | Expo UI `ContextMenu`                                |
+| Recall ring and weekly bars                        | `insight-panels.tsx`     | Expo UI `Chart` (Swift Charts)                       |
+| Icons                                              | `icon.tsx`               | SF Symbols; Material Symbols on Android              |
+
+Controls are Liquid Glass from iOS 26. From iOS 18.4 the same controls use the bordered styles, and the navigation bar gets a blurred background. SwiftUI islands inside React Native pages ignore safe areas, because React Native has already placed them.
+
+Tests replace these at the module boundary with `test/native-doubles.ts`.
 
 ### Covers
 
@@ -37,61 +62,64 @@ Interface tokens (colours, radii, font roles) are in `apps/mobile/src/brand.ts`.
 - **Drawing.** A chosen icon wins, then a keyword in the deck's name, then an abstract drawing from the ID. An unfamiliar emoji is part of the deck, so it is drawn at poster size. Icons are still stored as emoji, which keeps shared copies and older app versions compatible.
 - **Photo.** The photo fills the lower half and the title stays on the palette colour above it.
 - **Title.** `poster-type.ts` picks the largest size that fits without breaking a word, and truncates only at the minimum size.
+- **Mark.** A cover has no caption. Its corner carries the number of cards due, or a symbol: paused, saved only on this device, in your library.
 
-Drawings and interface icons are SVG sources in `scripts/generate-cover-art.mjs`, exported as white PNGs that the app tints. Run it with the optional `sharp` tool after editing a drawing. All of them are original, decorative and hidden from assistive technology.
+Drawings are SVG sources in `scripts/generate-cover-art.mjs`, exported as white PNGs that the app tints. Run it with the optional `sharp` tool after editing a drawing. All of them are original, decorative and hidden from assistive technology.
 
-### Navigation
+### Pages
 
-Today, Library, Create and Progress are tabs. The account screen, still titled “You”, opens from the avatar on Today. Library has a Discover side for the marketplace; `/marketplace` links open it. A bar with everything due stays docked above the tabs on Today and Library, and hides when nothing is due.
-
-### Welcome and loading
-
-Sign-in shows a shelf of covers running off both edges above one promise and the Apple button. An empty library offers starter subjects as covers: tapping one opens Create with its topic filled in. The launch screen repeats the native splash, so startup reads as one screen, and adds a spinner only after 0.7 seconds.
+- **Welcome.** Three full-colour pages to swipe: a fan of covers, the swipe gesture, and rests that get longer. The Apple button is on all of them, so there is nothing to skip. Privacy, support and the version are behind one button.
+- **Today.** One big cover at a time, the week as bars, one button. An empty library offers starter subjects the same way.
+- **Library.** Covers in a grid, or a shelf per category. System search, pull to refresh, long press for a deck's menu. Discover is the other segment.
+- **Create.** The topic is typed onto the cover it will become. Where the cards go and how many are two menus; a new topic always starts a new deck. AI permission is asked in a sheet the first time, before anything is sent. Suggestions are cards side by side: tap to keep or leave, pencil to edit.
+- **Progress.** A recall ring, four figures as small covers, the weeks as bars. Card by card is its own list.
+- **Deck.** The cover, two figures, review, and one line per card with the time until it returns.
+- **Writing a card.** The question on the deck's colour, the answer on white, as in review.
+- **You.** A system settings page. Sync issues, recovery, AI permission, version and account deletion are pages of their own.
 
 ### Review
 
-Review takes the deck's colour full screen, with a progress segment per card. The question is the tap target; its answer rises under it as a white sheet so both stay visible, and two large rating areas appear with it.
+Review takes the deck's colour full screen, with a progress segment per card. The question is the tap target; its answer rises under it as a white sheet so both stay visible, and two rating buttons appear with it.
 
 - Tap to show or hide the answer; this never records a rating.
 - Swipe right to remember. A scheduled review saves `good` and advances.
 - Swipe left when unsure. A scheduled review saves `again` and advances.
 - While dragging, a label names the outcome before release. Swipes also work before the answer is shown.
 - Practice anytime includes cards that are not due yet. Each response updates the review schedule, just like daily review; missed cards do not repeat in the same session.
-- Rating areas show when the card comes back. “Not sure” schedules the next review in 3 days. “I remember” starts at 7 days and grows with repeated recall. Historical v1 review events retain their original scheduling rules when replayed.
+- Rating buttons show when the card comes back. “Not sure” schedules the next review in 3 days. “I remember” starts at 7 days and grows with repeated recall. Historical v1 review events retain their original scheduling rules when replayed.
 - Accessible card actions provide the same choices without gestures.
 
 Short or vertical drags, cancelled gestures, and multiple fingers do not record a response. Saves are guarded against duplicate actions, and a failed save keeps the current card available for retry. Library synchronization preserves the session queue and current face. Reduced motion disables the answer's rise, the tilt and the spring.
 
-There is no scroll responder around the card. Text is sized to the space and bounded without going below the user's text size; the drawing gives way before a question shrinks. “Read in full,” hints, and context open a separate reading view, and the card menu leads to editing. Swipes and ratings are disabled while either is open, and closing it returns to the same card and face.
+There is no scroll responder around the card. Text is sized to the space and bounded without going below the user's text size; the drawing gives way before a question shrinks. The whole text, hints and context open in a sheet of the deck's colour. Swipes and ratings are disabled while it is open, and closing it returns to the same card and face.
 
 Each saved response gives an explicit native haptic: one firm impact for remembered, two light impacts 140 ms apart for unsure. Revealing an answer or opening a hint gives a separate selection tick; hiding the answer, reading the full text, and closing reading stay silent. A new interaction cancels any remaining pulse, and feedback stops when review loses focus or the app backgrounds. Device feedback never delays saving, revealing, or advancing.
 
-A small “Remembered” or “Review later” badge floats above the controls for half a second, without moving content or delaying the next card. Reduced motion keeps this cue stationary. There is no saving banner or intermediate saved screen. Cancelled gestures, failed saves, and a session that has already closed produce no confirmation feedback.
-
-The rated card flies off in the direction of its answer while the next one steps forward. The next card is already live underneath, so nothing waits for the movement. If a save fails, the card returns.
+A small “Remembered” or “Review later” badge floats above the controls for half a second, without moving content or delaying the next card. Reduced motion keeps this cue stationary. The rated card flies off in the direction of its answer while the next one steps forward, already live underneath. If a save fails, the card returns.
 
 ### Finishing
 
-A finished session ends on ink, the same colour as the bar that started it. The last deck's colour lifts away, the reviewed decks' posters land back on a shelf, the count ticks up as they settle, and the last lines say when these cards return, read from the schedules just saved. Up to five posters are shown. The way out works from the first frame. The page is `session-complete.tsx`; its numbers come from `session-summary.ts`.
+A finished session is one fixed page on ink. The last deck's colour lifts away, the reviewed decks' posters land back on a shelf, the count ticks up, and the days the cards return are read from the schedules just saved. A session with every card remembered throws a handful of confetti in the covers' colours.
 
-Smaller endings share the gesture (`landing-shelf.tsx`): cards kept after generation land on a shelf in Create, and a deck that was just made or downloaded sets its drawing down once.
+The way out appears after 0.7 seconds (`EXIT_DELAY` in `session-complete.tsx`). A quick second tap on the last “I remember” lands where that button is, and used to close the page before it was seen.
 
 ### Motion
 
-`motion.tsx` holds every shared movement and its timing, built on React Native's Animated with the native driver. Motion only decorates a state that has already changed. It never holds back a touch, a save or the next screen.
+`motion.tsx` holds shared movement and its timing, built on React Native's Animated with the native driver. Motion only decorates a state that has already changed. It never holds back a touch, a save or the next screen.
 
-- Covers, buttons and choices give slightly under the finger.
-- Covers on Today and Library arrive one after another, once. Search results and later changes simply appear.
-- Forecast and progress bars grow from their baseline, and review segments fill.
-- The active tab settles, the review bar rises when it returns, checks pop and switches slide.
+- Covers give under the finger, lean as they pass in the carousel, and arrive one after another once.
+- Bars grow from their baseline and review segments fill.
+- Blank cards are dealt while suggestions are written.
 
-With Reduce Motion on, everything appears in its final place, and presses dim instead of shrinking. There are no added haptics beyond review's own.
+With Reduce Motion on, everything appears in its final place, and presses dim instead of shrinking.
 
 ### Forecast
 
 Today shows cards coming due over the next seven days (`forecast.ts`). Overdue cards count today, paused decks are left out, and each card appears once because its date after the next review is not known yet.
 
-In You, Edit profile changes the account name and photo. Photos are cropped to a square, resized to 512 px, and saved as small private JPEGs.
+### References
+
+App Store screenshots of [Imprint](https://apps.apple.com/app/id1482780647) (courses as colour covers with one-line labels), [Duolingo](https://apps.apple.com/app/id570060128) (one task and one button per page, progress along the top) and [Elevate](https://apps.apple.com/app/id875063456) (one visual on a full-colour page) informed how much each page says. No artwork or layout is copied.
 
 ## Website shapes and patterns
 

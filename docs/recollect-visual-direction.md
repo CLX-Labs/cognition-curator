@@ -68,6 +68,25 @@ Each saved response gives an explicit native haptic: one firm impact for remembe
 
 A small “Remembered” or “Review later” badge floats above the controls for half a second, without moving content or delaying the next card. Reduced motion keeps this cue stationary. There is no saving banner or intermediate saved screen. Cancelled gestures, failed saves, and a session that has already closed produce no confirmation feedback.
 
+The rated card flies off in the direction of its answer while the next one steps forward. The next card is already live underneath, so nothing waits for the movement. If a save fails, the card returns.
+
+### Finishing
+
+A finished session ends on ink, the same colour as the bar that started it. The last deck's colour lifts away, the reviewed decks' posters land back on a shelf, the count ticks up as they settle, and the last lines say when these cards return, read from the schedules just saved. Up to five posters are shown. The way out works from the first frame. The page is `session-complete.tsx`; its numbers come from `session-summary.ts`.
+
+Smaller endings share the gesture (`landing-shelf.tsx`): cards kept after generation land on a shelf in Create, and a deck that was just made or downloaded sets its drawing down once.
+
+### Motion
+
+`motion.tsx` holds every shared movement and its timing, built on React Native's Animated with the native driver. Motion only decorates a state that has already changed. It never holds back a touch, a save or the next screen.
+
+- Covers, buttons and choices give slightly under the finger.
+- Covers on Today and Library arrive one after another, once. Search results and later changes simply appear.
+- Forecast and progress bars grow from their baseline, and review segments fill.
+- The active tab settles, the review bar rises when it returns, checks pop and switches slide.
+
+With Reduce Motion on, everything appears in its final place, and presses dim instead of shrinking. There are no added haptics beyond review's own.
+
 ### Forecast
 
 Today shows cards coming due over the next seven days (`forecast.ts`). Overdue cards count today, paused decks are left out, and each card appears once because its date after the next review is not known yet.

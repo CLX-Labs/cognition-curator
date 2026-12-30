@@ -179,11 +179,7 @@ export function IconButton({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <Host
-      {...island}
-      colorScheme={schemeOn(color)}
-      style={[{ width: size, height: size }, style]}
-    >
+    <Host {...island} colorScheme={schemeOn(color)} style={[{ width: size, height: size }, style]}>
       <NativeButton
         onPress={onPress}
         modifiers={[

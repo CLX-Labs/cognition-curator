@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { Platform, useColorScheme, type ColorValue } from 'react-native';
+import { Platform, type ColorValue } from 'react-native';
 import { router, Stack, useNavigation } from 'expo-router';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { colors, fonts } from './brand';
 import type { MenuItem } from './controls';
-import { ink } from './covers';
 import { symbols } from './icon';
 import type { IconName } from './icon';
 import { sheetRoutes } from './sheet-routes';
@@ -62,6 +61,7 @@ export function Header({
   name,
   large = false,
   tint = colors.ink,
+  symbolTint,
   background,
   left,
   right,
@@ -75,6 +75,11 @@ export function Header({
   name?: string;
   large?: boolean;
   tint?: ColorValue;
+  /**
+   * Colour of the symbols, where the system's own would not show. Null leaves them
+   * to the system for now, and keeps the buttons the page needs to colour them.
+   */
+  symbolTint?: ColorValue | null;
   /** A solid bar, for pages whose content starts below it. */
   background?: ColorValue;
   left?: HeaderAction[];
@@ -87,10 +92,8 @@ export function Header({
   gesture?: boolean;
 }) {
   const inSheet = useInSheet();
-  // In the dark the bar's own symbols are white, which a pale deck cannot carry. It
-  // offers no colour for its back button, so there the page brings one of its own.
-  const inked = useColorScheme() === 'dark' && tint === ink;
-  const ownBack = inked && back && !left && !inSheet && router.canGoBack();
+  // A back button of the bar's own cannot take a colour.
+  const ownBack = symbolTint !== undefined && back && !left && !inSheet && router.canGoBack();
   const leading: HeaderAction[] | undefined =
     left ??
     (inSheet
@@ -106,7 +109,7 @@ export function Header({
           key={action.label}
           accessibilityLabel={action.label}
           icon={symbols[action.icon ?? 'more'].ios}
-          tintColor={inked ? tint : undefined}
+          tintColor={symbolTint ?? undefined}
           disabled={action.disabled}
         >
           {action.menu
@@ -130,7 +133,7 @@ export function Header({
           variant={action.prominent ? 'prominent' : 'plain'}
           // On a deck's colour the main action takes the text colour, or it would disappear.
           tintColor={
-            action.prominent ? (onCover ? tint : colors.accentFill) : inked ? tint : undefined
+            action.prominent ? (onCover ? tint : colors.accentFill) : (symbolTint ?? undefined)
           }
           style={action.prominent && onCover ? { color: background } : undefined}
           disabled={action.disabled}

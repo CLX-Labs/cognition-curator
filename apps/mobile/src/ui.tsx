@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
   Platform,
@@ -11,7 +11,7 @@ import {
   useColorScheme,
   type TextInputProps,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useStore } from './store';
 import { colors, fonts, gutter, radius } from './brand';
@@ -90,6 +90,12 @@ export function Screen({
   gesture?: boolean;
 }) {
   const dark = useColorScheme() === 'dark';
+  // In the dark the bar's symbols are white, which a pale deck cannot carry. They are
+  // ink over its colour, and the system's once the page has scrolled up behind them.
+  const inked = dark && !fixed && !!cover && !isDeep(cover);
+  const insets = useSafeAreaInsets();
+  const [artHeight, setArtHeight] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
   const header = (
     <>
       <StatusBar barStyle={(cover ? isDeep(cover) : dark) ? 'light-content' : 'dark-content'} />
@@ -98,6 +104,7 @@ export function Screen({
         name={name}
         large={large}
         tint={cover?.text}
+        symbolTint={inked ? (scrolled ? null : cover.text) : undefined}
         background={fixed ? (cover?.ground ?? colors.background) : undefined}
         left={left}
         right={right}
@@ -129,6 +136,13 @@ export function Screen({
         contentContainerStyle={cover ? { flexGrow: 1 } : s.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        scrollEventThrottle={32}
+        onScroll={
+          inked
+            ? ({ nativeEvent }) =>
+                setScrolled(artHeight - nativeEvent.contentOffset.y < insets.top + BAR_MIDDLE)
+            : undefined
+        }
         refreshControl={
           refresh && (
             <RefreshControl
@@ -141,7 +155,12 @@ export function Screen({
       >
         {cover ? (
           <>
-            <View style={[s.art, { backgroundColor: cover.ground }]}>{art}</View>
+            <View
+              onLayout={({ nativeEvent }) => setArtHeight(nativeEvent.layout.height)}
+              style={[s.art, { backgroundColor: cover.ground }]}
+            >
+              {art}
+            </View>
             {/* The cover shows through the sheet's round corners, wherever it is scrolled. */}
             <View style={[s.corners, { backgroundColor: cover.ground }]} />
             <View style={s.sheet}>
@@ -161,6 +180,9 @@ export function Screen({
     </View>
   );
 }
+
+/** From the safe area to the middle of the navigation bar's buttons. */
+const BAR_MIDDLE = 22;
 
 /** A labelled text box for sheets. Form screens use form.tsx. */
 export function Field({ label, style, ...props }: TextInputProps & { label: string }) {

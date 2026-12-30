@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Platform, type ColorValue } from 'react-native';
+import { Platform, useColorScheme, type ColorValue } from 'react-native';
 import { router, Stack, useNavigation } from 'expo-router';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { colors, fonts } from './brand';
 import type { MenuItem } from './controls';
+import { ink } from './covers';
 import { symbols } from './icon';
 import type { IconName } from './icon';
 import { sheetRoutes } from './sheet-routes';
@@ -86,9 +87,17 @@ export function Header({
   gesture?: boolean;
 }) {
   const inSheet = useInSheet();
+  // In the dark the bar's own symbols are white, which a pale deck cannot carry. It
+  // offers no colour for its back button, so there the page brings one of its own.
+  const inked = useColorScheme() === 'dark' && tint === ink;
+  const ownBack = inked && back && !left && !inSheet && router.canGoBack();
   const leading: HeaderAction[] | undefined =
     left ??
-    (inSheet ? [{ label: 'Close', icon: 'close', onPress: () => router.back() }] : undefined);
+    (inSheet
+      ? [{ label: 'Close', icon: 'close', onPress: () => router.back() }]
+      : ownBack
+        ? [{ label: 'Back', icon: 'back', onPress: () => router.back() }]
+        : undefined);
   const onCover = !!background && background !== colors.background;
   const actions = (list: HeaderAction[]) =>
     list.map((action) =>
@@ -97,6 +106,7 @@ export function Header({
           key={action.label}
           accessibilityLabel={action.label}
           icon={symbols[action.icon ?? 'more'].ios}
+          tintColor={inked ? tint : undefined}
           disabled={action.disabled}
         >
           {action.menu
@@ -119,7 +129,9 @@ export function Header({
           icon={action.icon && symbols[action.icon].ios}
           variant={action.prominent ? 'prominent' : 'plain'}
           // On a deck's colour the main action takes the text colour, or it would disappear.
-          tintColor={action.prominent ? (onCover ? tint : colors.accentFill) : undefined}
+          tintColor={
+            action.prominent ? (onCover ? tint : colors.accentFill) : inked ? tint : undefined
+          }
           style={action.prominent && onCover ? { color: background } : undefined}
           disabled={action.disabled}
           onPress={action.onPress}
@@ -143,7 +155,7 @@ export function Header({
           // Before Liquid Glass, scrolled content needs a bar behind the title.
           headerBlurEffect: background || glass ? undefined : 'systemChromeMaterial',
           headerTintColor: tint,
-          headerBackVisible: back,
+          headerBackVisible: back && !ownBack,
           gestureEnabled: gesture,
           headerBackButtonDisplayMode: 'minimal',
           headerTitleStyle: { color: tint },

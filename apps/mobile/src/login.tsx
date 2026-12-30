@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  demo: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.background },
+  demo: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.raised },
   demoFront: { flex: 1.2, padding: 18 },
   demoBack: { flex: 1, padding: 18 },
   demoText: { fontFamily: fonts.poster },

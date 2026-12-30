@@ -15,6 +15,8 @@ const adaptive = (light: string, dark: string): ColorValue =>
 export const colors = {
   /** White; black in the dark, and the system's raised gray inside a sheet. */
   background: ios ? PlatformColor('systemBackground') : '#FFFFFF',
+  /** A control lying on a cover. */
+  raised: adaptive('#FFFFFF', '#2C2C2E'),
   surface: adaptive('#F0F0ED', '#262628'),
   surfaceStrong: adaptive('#E6E6E3', '#3A3A3C'),
   bar: adaptive('#CFCFCB', '#4C4C4E'),

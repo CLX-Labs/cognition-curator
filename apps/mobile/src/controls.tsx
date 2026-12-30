@@ -136,6 +136,9 @@ export function Button({
   );
 }
 
+// Glass over a pale deck stays light in the dark, where dark glass would only look dirty.
+const schemeOn = (color: ColorValue) => (color === ink ? 'light' : undefined);
+
 const roundLabel = (size: number) => [
   font({ size: Math.round(size * 0.42), weight: 'semibold' }),
   frame({ width: size, height: size }),
@@ -176,7 +179,11 @@ export function IconButton({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <Host {...island} style={[{ width: size, height: size }, style]}>
+    <Host
+      {...island}
+      colorScheme={schemeOn(color)}
+      style={[{ width: size, height: size }, style]}
+    >
       <NativeButton
         onPress={onPress}
         modifiers={[
@@ -252,6 +259,7 @@ export function MenuButton({
   return (
     <Host
       {...island}
+      colorScheme={schemeOn(color)}
       matchContents={!!title}
       style={[title ? null : { width: size, height: size }, style]}
     >

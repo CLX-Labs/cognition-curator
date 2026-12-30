@@ -115,7 +115,7 @@ export function Compose({
               icon="palette"
               label="Edit cover"
               size={44}
-              background={colors.background}
+              background={colors.raised}
               disabled={busy}
               onPress={() => {
                 input.current?.blur();

@@ -20,6 +20,7 @@ export const symbols = {
   expand: symbol({ ios: 'text.magnifyingglass', android: 'zoom_in' }),
   hint: symbol({ ios: 'lightbulb.fill', android: 'lightbulb' }),
   pencil: symbol({ ios: 'pencil', android: 'edit' }),
+  back: symbol({ ios: 'chevron.backward', android: 'arrow_back' }),
   forward: symbol({ ios: 'chevron.right', android: 'chevron_right' }),
   spark: symbol({ ios: 'sparkles', android: 'auto_awesome' }),
   people: symbol({ ios: 'person.2.fill', android: 'group' }),

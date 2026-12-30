@@ -25,6 +25,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: 'collect.software.cognition-curator',
     appleTeamId: 'KF8643NB33',
+    // Follows the system; You > Appearance overrides it. Android is light until its interface is chosen.
+    userInterfaceStyle: 'automatic',
     supportsTablet: true,
     usesAppleSignIn: true,
     entitlements: {
@@ -53,6 +55,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         imageWidth: 160,
         resizeMode: 'contain',
         backgroundColor: '#F7F5F0',
+        // Kept in step with `splash` in src/brand.ts.
+        ios: { dark: { image: './assets/splash-dark.png', backgroundColor: '#000000' } },
       },
     ],
     ['expo-build-properties', { ios: { deploymentTarget: '18.4' } }],

@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { fonts, radius } from './brand';
 import { CoverEditor } from './cover-editor';
 import { coverFor } from './covers';
-import { CoverArt } from './deck-cover';
+import { CoverArt, CoverEdge } from './deck-cover';
 import { fitPoster } from './poster-type';
 import { Sheet } from './sheet';
 import { useStore } from './store';
@@ -109,6 +109,7 @@ export function Compose({
             style={[topic, { flex: 1, padding: 0, textAlignVertical: 'top' }]}
           />
           {art > 0 && <CoverArt cover={cover} width={art} style={{ alignSelf: 'center' }} />}
+          <CoverEdge />
           {newDeck && (
             <IconButton
               icon="palette"

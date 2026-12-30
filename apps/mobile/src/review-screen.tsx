@@ -13,7 +13,7 @@ import { useStore } from './store';
 import { activeDeck, dueCards, type LocalSnapshot } from './repository';
 import { Button, IconButton, MenuButton, SyncNotice, Text, colors, fonts, reportError } from './ui';
 import { gutter } from './brand';
-import { coverFor, type Cover } from './covers';
+import { closing, coverFor, isDeep, type Cover } from './covers';
 import { plural } from './forecast';
 import type { MenuItem } from './controls';
 import { Icon, type IconName } from './icon';
@@ -324,7 +324,7 @@ function ReviewSession({ params }: { params: ReviewParams }) {
                 title="Practice all cards"
                 icon="today"
                 variant="ghost"
-                color={colors.onInk}
+                color={closing.text}
                 onPress={() =>
                   router.replace({
                     pathname: '/review',
@@ -346,7 +346,7 @@ function ReviewSession({ params }: { params: ReviewParams }) {
                     ? 'Back to category'
                     : 'Back to today'
               }
-              variant="inverse"
+              variant="onDeep"
               onPress={() =>
                 params.deckId
                   ? router.dismissTo({ pathname: '/decks/[id]', params: { id: params.deckId } })
@@ -404,7 +404,7 @@ function ReviewSession({ params }: { params: ReviewParams }) {
       style={{ flex: 1, backgroundColor: palette.ground }}
       edges={['top', 'left', 'right']}
     >
-      <StatusBar barStyle={palette.text === colors.onInk ? 'light-content' : 'dark-content'} />
+      <StatusBar barStyle={isDeep(palette) ? 'light-content' : 'dark-content'} />
       <View style={styles.top}>
         <View style={styles.header}>
           <IconButton
@@ -513,7 +513,7 @@ function ReviewSession({ params }: { params: ReviewParams }) {
             <View style={{ flex: 1 }}>
               <Button
                 title="Show answer"
-                variant={palette.text === colors.onInk ? 'inverse' : 'solid'}
+                variant={isDeep(palette) ? 'onDeep' : 'onPale'}
                 disabled={blocked}
                 onPress={flip}
               />

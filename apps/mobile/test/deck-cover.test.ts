@@ -1,11 +1,13 @@
 import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-vi.mock('react-native', () => ({
+vi.mock('react-native', async () => ({
+  ...(await import('./native-doubles')).appearance,
   Image: (props: object) => React.createElement('image', props),
   View: ({ children, ...props }: any) => React.createElement('view', props, children),
   Text: ({ children, ...props }: any) => React.createElement('text', props, children),
   StyleSheet: {
+    absoluteFill: {},
     create: (value: unknown) => value,
     flatten: (value: any) => Object.assign({}, ...[value].flat(Infinity)),
   },

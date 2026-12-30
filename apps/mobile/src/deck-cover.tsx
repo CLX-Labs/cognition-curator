@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { MAX_DECK_IMAGE_LENGTH } from '@recollect/contracts';
 import { motifArt } from './art';
-import { fonts, radius } from './brand';
+import { colors, fonts, radius } from './brand';
 import { coverFor, type Cover, type CoverSource } from './covers';
 import { descenderRoom, fitPoster } from './poster-type';
 import { Text } from './text';
@@ -90,6 +90,11 @@ export function useDeckPhoto(imageDataUrl: string | null | undefined) {
   return { photo, onError: () => setFailed(photo) };
 }
 
+/** A hairline that keeps deep covers apart from a dark page. Invisible in light. */
+export function CoverEdge() {
+  return <View {...decorative} style={[StyleSheet.absoluteFill, styles.edge]} />;
+}
+
 /**
  * A deck's poster. Decorative: the row or button around it names the deck.
  * Below 72 points wide the title is dropped and the drawing stands alone.
@@ -159,12 +164,14 @@ export function DeckCover({
           style={{ marginHorizontal: pad, marginBottom: titled ? pad : 0 }}
         />
       )}
+      <CoverEdge />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   cover: { overflow: 'hidden', borderRadius: radius.cover, flexShrink: 0 },
+  edge: { borderWidth: 1, borderRadius: radius.cover, borderColor: colors.coverEdge },
   layer: { position: 'absolute', left: 0, top: 0 },
   emoji: { alignItems: 'center', justifyContent: 'center' },
 });

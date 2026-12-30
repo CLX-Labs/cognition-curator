@@ -81,12 +81,13 @@ vi.mock('@expo/ui/swift-ui', async () => (await import('./native-doubles')).swif
 vi.mock('@expo/ui/swift-ui/modifiers', async () => (await import('./native-doubles')).modifiers);
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 vi.mock('expo-glass-effect', () => ({ isLiquidGlassAvailable: () => true }));
-vi.mock('react-native', () => {
+vi.mock('react-native', async () => {
   const host =
     (name: string) =>
     ({ children, ...props }: { children?: React.ReactNode }) =>
       React.createElement(name, props, children);
   return {
+    ...(await import('./native-doubles')).appearance,
     View: host('view'),
     Text: host('text'),
     TextInput: host('input'),
@@ -130,7 +131,6 @@ vi.mock('react-native', () => {
     Easing: { cubic: {}, out: () => ({}) },
     PanResponder: { create: (handlers: unknown) => ({ panHandlers: handlers }) },
     Alert: { alert: rig.alert },
-    Platform: { OS: 'ios' },
     StyleSheet: {
       absoluteFill: {},
       create: <T>(styles: T) => styles,

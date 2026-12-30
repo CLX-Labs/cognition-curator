@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, type ColorValue } from 'react-native';
 import { router, Stack, useNavigation } from 'expo-router';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { colors, fonts } from './brand';
@@ -73,9 +73,9 @@ export function Header({
   /** What the page is called when the bar shows no title, for back buttons and VoiceOver. */
   name?: string;
   large?: boolean;
-  tint?: string;
+  tint?: ColorValue;
   /** A solid bar, for pages whose content starts below it. */
-  background?: string;
+  background?: ColorValue;
   left?: HeaderAction[];
   right?: HeaderAction[];
   /** A custom view at the trailing edge. */
@@ -119,7 +119,7 @@ export function Header({
           icon={action.icon && symbols[action.icon].ios}
           variant={action.prominent ? 'prominent' : 'plain'}
           // On a deck's colour the main action takes the text colour, or it would disappear.
-          tintColor={action.prominent ? (onCover ? tint : colors.accent) : undefined}
+          tintColor={action.prominent ? (onCover ? tint : colors.accentFill) : undefined}
           style={action.prominent && onCover ? { color: background } : undefined}
           disabled={action.disabled}
           onPress={action.onPress}
@@ -141,7 +141,7 @@ export function Header({
           headerStyle: background ? { backgroundColor: background } : undefined,
           headerShadowVisible: false,
           // Before Liquid Glass, scrolled content needs a bar behind the title.
-          headerBlurEffect: background || glass ? undefined : 'systemChromeMaterialLight',
+          headerBlurEffect: background || glass ? undefined : 'systemChromeMaterial',
           headerTintColor: tint,
           headerBackVisible: back,
           gestureEnabled: gesture,

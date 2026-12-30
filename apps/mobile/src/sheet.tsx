@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type ColorValue } from 'react-native';
 import { BottomSheet, Group, Host, RNHostView } from '@expo/ui/swift-ui';
 import {
   presentationBackground,
@@ -30,9 +30,9 @@ export function Sheet({
   title: string;
   onClose(): void;
   detents?: PresentationDetent[];
-  background?: string;
+  background?: ColorValue;
   /** Title and close button, for a sheet in a deck's colour. */
-  color?: string;
+  color?: ColorValue;
   scroll?: boolean;
   footer?: React.ReactNode;
   children: React.ReactNode;

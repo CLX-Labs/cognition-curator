@@ -19,8 +19,9 @@ export type CoverPalette = {
 };
 export type Motif = keyof typeof motifArt;
 
-const ink = '#111111';
-const white = '#FFFFFF';
+/** What is printed on a deck's colour. Covers look the same in light and dark. */
+export const ink = '#111111';
+export const white = '#FFFFFF';
 export const palettes = {
   red: {
     label: 'Red',
@@ -112,6 +113,8 @@ export const closing: CoverPalette = {
   detail: '#8A8A8A',
   deep: ink,
 };
+/** Whether a palette is deep enough to carry white, for the status bar and buttons on it. */
+export const isDeep = (palette: CoverPalette) => palette.text === white;
 type PaletteName = keyof typeof palettes;
 const paletteNames = Object.keys(palettes) as PaletteName[];
 

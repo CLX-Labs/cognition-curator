@@ -13,7 +13,7 @@ import { Icon, type IconName } from './icon';
 import { useCountUp } from './motion';
 import { Button, Choices, Empty, Text, colors, fonts, s } from './ui';
 
-const remembered = colors.accent;
+const remembered = colors.accentFill;
 const unsure = palettes.yellow.ground;
 
 export function InsightRange({
@@ -340,7 +340,7 @@ export function InsightCardHistory({ card }: { card: RecallCardInsights }) {
               <Icon
                 name={event.remembered ? 'check' : 'again'}
                 size={14}
-                color={event.remembered ? colors.onInk : colors.ink}
+                color={event.remembered ? colors.onFill : palettes.yellow.text}
               />
             </View>
             <Text style={[s.label, { flex: 1 }]}>

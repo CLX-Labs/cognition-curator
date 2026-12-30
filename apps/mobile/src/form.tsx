@@ -284,7 +284,7 @@ export function ToggleRow({
       systemImage={icon && symbols[icon].ios}
       isOn={value}
       onIsOnChange={onChange}
-      modifiers={[tint(colors.accent), disabledModifier(disabled)]}
+      modifiers={[tint(colors.accentFill), disabledModifier(disabled)]}
     />
   );
 }

@@ -5,6 +5,7 @@ import {
   Platform,
   Pressable,
   View,
+  type ColorValue,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -185,7 +186,7 @@ export function FillBar({
   amount: number;
   from?: number;
   delay?: number;
-  color: string;
+  color: ColorValue;
   style?: StyleProp<ViewStyle>;
 }) {
   const value = useAmount(amount, from, delay);

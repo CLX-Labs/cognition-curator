@@ -8,13 +8,14 @@ import {
   StyleSheet,
   TextInput,
   View,
+  useColorScheme,
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useStore } from './store';
 import { colors, fonts, gutter, radius } from './brand';
-import type { CoverPalette } from './covers';
+import { isDeep, type CoverPalette } from './covers';
 import { Header, type HeaderAction, type HeaderSearch } from './header';
 import { Icon } from './icon';
 import { PressScale } from './motion';
@@ -52,7 +53,7 @@ export function SyncNotice() {
 /**
  * The page frame: a system navigation bar over content. Lists scroll. Pages
  * marked `fixed` are one composition, sized to the space between the bars.
- * With `cover`, the bar and `art` sit on a deck's colour above a white sheet.
+ * With `cover`, the bar and `art` sit on a deck's colour above the page's sheet.
  */
 export function Screen({
   children,
@@ -88,11 +89,10 @@ export function Screen({
   back?: boolean;
   gesture?: boolean;
 }) {
+  const dark = useColorScheme() === 'dark';
   const header = (
     <>
-      <StatusBar
-        barStyle={cover && cover.text === colors.onInk ? 'light-content' : 'dark-content'}
-      />
+      <StatusBar barStyle={(cover ? isDeep(cover) : dark) ? 'light-content' : 'dark-content'} />
       <Header
         title={title}
         name={name}
@@ -121,7 +121,7 @@ export function Screen({
     );
   return (
     <View style={s.safe}>
-      {/* Behind the bar and the pull above the content. White again by the bottom edge. */}
+      {/* Behind the bar and the pull above the content. The page's own again by the bottom edge. */}
       {cover && <View style={[s.backdrop, { backgroundColor: cover.ground }]} />}
       {header}
       <ScrollView

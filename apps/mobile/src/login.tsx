@@ -16,7 +16,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeletionReceiptNotice } from './account-deletion';
 import { api, developmentAuthEnabled } from './api';
-import { palettes, type CoverPalette } from './covers';
+import { ink, isDeep, palettes, type CoverPalette } from './covers';
 import { DeckCover } from './deck-cover';
 import { Icon } from './icon';
 import { Land, nativeDriver } from './motion';
@@ -89,7 +89,7 @@ export default function Login() {
     ]);
   }
   const { palette } = pages[page]!;
-  const light = palette.text === colors.onInk;
+  const light = isDeep(palette);
   const { width } = window;
   return (
     <View style={{ flex: 1, backgroundColor: pages[0]!.palette.ground }}>
@@ -124,7 +124,7 @@ export default function Login() {
               Recollect AI
             </Text>
           </View>
-          <DeletionReceiptNotice color={colors.ink} />
+          <DeletionReceiptNotice />
         </View>
         <View
           style={{ flex: 1 }}
@@ -295,7 +295,7 @@ function SwipeCard({ width, height }: { width: number; height: number }) {
         },
       ]}
     >
-      <Icon name={right ? 'check' : 'again'} size={24} weight="heavy" />
+      <Icon name={right ? 'check' : 'again'} size={24} color={ink} weight="heavy" />
     </Animated.View>
   );
   return (
@@ -319,7 +319,10 @@ function SwipeCard({ width, height }: { width: number; height: number }) {
       >
         <View style={[styles.demo, { width: cardWidth, height: cardWidth * 1.3 }]}>
           <View style={[styles.demoFront, { backgroundColor: palettes.pink.ground }]}>
-            <Text allowFontScaling={false} style={[styles.demoText, type]}>
+            <Text
+              allowFontScaling={false}
+              style={[styles.demoText, type, { color: palettes.pink.text }]}
+            >
               Capital of Peru?
             </Text>
           </View>
@@ -415,5 +418,5 @@ const styles = StyleSheet.create({
   demoBack: { flex: 1, padding: 18 },
   demoText: { fontFamily: fonts.poster },
   rest: { borderRadius: 14, padding: 10, justifyContent: 'space-between' },
-  restText: { fontFamily: fonts.answer, fontSize: 24, lineHeight: 26, color: colors.ink },
+  restText: { fontFamily: fonts.answer, fontSize: 24, lineHeight: 26, color: ink },
 });

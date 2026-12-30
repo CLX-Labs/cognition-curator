@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { View, type ColorValue } from 'react-native';
 import { colors } from './brand';
 import { DeckCover, type CoverDeck } from './deck-cover';
 import { FillBar, Land, motion } from './motion';
@@ -20,7 +20,7 @@ export default function LandingShelf({
 }: {
   decks: { deck: CoverDeck }[];
   /** The shelf. */
-  color?: string;
+  color?: ColorValue;
   play?: boolean;
   largest?: number;
 }) {

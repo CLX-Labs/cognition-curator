@@ -1,5 +1,5 @@
 import React from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 import { SymbolView, type SymbolViewProps, type SymbolWeight } from 'expo-symbols';
 import { colors } from './brand';
 
@@ -50,7 +50,7 @@ export function Icon({
 }: {
   name: IconName;
   size?: number;
-  color?: string;
+  color?: ColorValue;
   weight?: SymbolWeight;
   style?: StyleProp<ViewStyle>;
 }) {

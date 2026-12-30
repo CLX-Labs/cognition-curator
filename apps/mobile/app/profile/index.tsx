@@ -1,7 +1,17 @@
 import React, { useState } from 'react';
 import { Alert } from 'react-native';
 import { router } from 'expo-router';
-import { ActionRow, FormScreen, LinkRow, Note, Section, Showcase, ValueRow } from '../../src/form';
+import {
+  ActionRow,
+  FormScreen,
+  LinkRow,
+  Note,
+  PickerRow,
+  Section,
+  Showcase,
+  ValueRow,
+} from '../../src/form';
+import { appearanceChoices, chooseAppearance, savedAppearance } from '../../src/appearance';
 import { shareJSON } from '../../src/export';
 import { ProfileHeader } from '../../src/profile-editor';
 import PublicLinks from '../../src/public-links';
@@ -12,6 +22,7 @@ import { reportError } from '../../src/ui';
 export default function ProfileScreen() {
   const { session, data, repository, signOut, sync, syncState, syncError, widgetError } =
     useStore();
+  const [appearance, setAppearance] = useState(savedAppearance);
   const [busy, setBusy] = useState<string | null>(null);
   async function run(label: string, action: () => Promise<unknown>) {
     setBusy(label);
@@ -31,6 +42,17 @@ export default function ProfileScreen() {
       <Section>
         <LinkRow title="Edit profile" icon="pencil" onPress={() => router.push('/profile/edit')} />
         <TokenRow />
+      </Section>
+      <Section>
+        <PickerRow
+          title="Appearance"
+          options={appearanceChoices}
+          selected={appearance}
+          onSelect={(choice) => {
+            chooseAppearance(choice);
+            setAppearance(choice);
+          }}
+        />
       </Section>
       <Section>
         <LinkRow title="Friends" icon="people" onPress={() => router.push('/friends')} />

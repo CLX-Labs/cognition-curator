@@ -20,12 +20,13 @@ const rig = vi.hoisted(() => ({
   alert: vi.fn(),
   reportError: vi.fn(),
 }));
-vi.mock('react-native', () => {
+vi.mock('react-native', async () => {
   const host =
     (name: string) =>
     ({ children, ...props }: { children?: React.ReactNode }) =>
       React.createElement(name, props, children);
   return {
+    ...(await import('./native-doubles')).appearance,
     Alert: { alert: (...args: unknown[]) => rig.alert(...args) },
     Image: () => null,
     View: host('view'),

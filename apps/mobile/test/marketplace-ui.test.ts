@@ -19,12 +19,13 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: '00000000-0000-4000-8000-000000000003' }),
   router: { push: rig.push, dismissTo: vi.fn() },
 }));
-vi.mock('react-native', () => {
+vi.mock('react-native', async () => {
   const host =
     (name: string) =>
     ({ children, ...props }: { children?: React.ReactNode }) =>
       React.createElement(name, props, children);
   return {
+    ...(await import('./native-doubles')).appearance,
     View: host('view'),
     ScrollView: host('scroll'),
     ActivityIndicator: host('spinner'),

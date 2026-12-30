@@ -12,6 +12,14 @@ const host =
     h(name, props, children);
 const inside = ({ children }: Props) => h(React.Fragment, null, children);
 
+/** What the colour tokens and the status bar ask `react-native` for. */
+export const appearance = {
+  Platform: { OS: 'ios' },
+  PlatformColor: (name: string) => name,
+  DynamicColorIOS: ({ light }: Props) => light,
+  useColorScheme: () => 'light',
+};
+
 /** Bar buttons and menu items, by the name VoiceOver gives them. */
 const barActions = (actions: Props[] = []) =>
   actions.flatMap((action) =>

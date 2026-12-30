@@ -1,9 +1,10 @@
 import React from 'react';
-import { View } from 'react-native';
-import { Stack } from 'expo-router';
+import { useColorScheme, View } from 'react-native';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
+import { restoreAppearance } from '../src/appearance';
 import { StoreProvider, useStore } from '../src/store';
 import Login from '../src/login';
 import { colors, s, Text } from '../src/ui';
@@ -24,6 +25,9 @@ const brandFonts = {
   [fonts.answer]: archivoAnswer,
   [fonts.poster]: archivoPoster,
 };
+
+// Before anything is drawn, so a saved choice never flashes the other one.
+restoreAppearance();
 
 export const unstable_settings = { initialRouteName: '(tabs)' };
 
@@ -72,6 +76,8 @@ function AppNavigation() {
 }
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(brandFonts);
+  // Navigation bars take their own appearance from the theme. Their colours are set per page.
+  const theme = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme;
   // Read during launch, so the first screen already knows whether to move.
   useReducedMotion();
   return (
@@ -81,11 +87,13 @@ export default function RootLayout() {
           <ProfileProvider>
             <AppUpdateProvider>
               <TokenPurchaseObserver />
-              <StatusBar style="dark" />
-              <View style={{ flex: 1 }}>
-                {fontsLoaded || fontError ? <AppNavigation /> : <LaunchScreen />}
-                <UpdateNotice />
-              </View>
+              <StatusBar style="auto" />
+              <ThemeProvider value={theme}>
+                <View style={{ flex: 1 }}>
+                  {fontsLoaded || fontError ? <AppNavigation /> : <LaunchScreen />}
+                  <UpdateNotice />
+                </View>
+              </ThemeProvider>
             </AppUpdateProvider>
           </ProfileProvider>
         </StoreProvider>

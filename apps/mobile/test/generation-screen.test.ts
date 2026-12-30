@@ -21,12 +21,13 @@ const rig = vi.hoisted(() => ({
   focused: true,
   active: true,
 }));
-vi.mock('react-native', () => {
+vi.mock('react-native', async () => {
   const host =
     (name: string) =>
     ({ children, ...props }: { children?: React.ReactNode }) =>
       React.createElement(name, props, children);
   return {
+    ...(await import('./native-doubles')).appearance,
     Text: host('text'),
     View: host('view'),
     ScrollView: host('scroll'),
@@ -66,6 +67,7 @@ vi.mock('../src/store', () => ({
 vi.mock('../src/api', () => ({ api: { request: rig.request } }));
 vi.mock('../src/deck-cover', () => ({
   CoverArt: () => null,
+  CoverEdge: () => null,
   DeckCover: (props: object) => React.createElement('deck-cover', props),
   useDeckPhoto: () => ({ photo: null, onError: () => {} }),
 }));

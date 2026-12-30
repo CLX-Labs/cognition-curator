@@ -1,5 +1,5 @@
 import React from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 import {
   Button as NativeButton,
   HStack,
@@ -37,6 +37,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { colors } from './brand';
+import { ink, white } from './covers';
 import { symbols, type IconName } from './icon';
 
 /** SwiftUI controls for use inside React Native layouts. Form screens use form.tsx. */
@@ -49,15 +50,17 @@ const quiet = buttonStyle(glass ? 'glass' : 'bordered');
 // Their size comes from React Native, so the keyboard and the notch must not move them.
 const island = { ignoreSafeArea: 'all' } as const;
 
-type ButtonVariant = 'primary' | 'secondary' | 'solid' | 'inverse' | 'danger' | 'ghost';
-const buttonLooks: Record<ButtonVariant, { style: ModifierConfig; tint: string; text: string }> = {
-  primary: { style: prominent, tint: colors.accent, text: colors.onInk },
+type ButtonVariant = keyof typeof buttonLooks;
+const buttonLooks = {
+  primary: { style: prominent, tint: colors.accentFill, text: colors.onFill },
   secondary: { style: quiet, tint: colors.ink, text: colors.ink },
   solid: { style: prominent, tint: colors.ink, text: colors.onInk },
-  inverse: { style: prominent, tint: colors.background, text: colors.ink },
-  danger: { style: prominent, tint: colors.danger, text: colors.onInk },
+  // On a deck's colour, which is the same in light and dark: white on deep ones, ink on pale ones.
+  onDeep: { style: prominent, tint: white, text: ink },
+  onPale: { style: prominent, tint: ink, text: white },
+  danger: { style: prominent, tint: colors.dangerFill, text: colors.onFill },
   ghost: { style: buttonStyle('borderless'), tint: colors.ink, text: colors.ink },
-};
+} satisfies Record<string, { style: ModifierConfig; tint: ColorValue; text: ColorValue }>;
 
 /** A button with a visible title. Fills its container unless `fit` is set. */
 export function Button({
@@ -82,7 +85,7 @@ export function Button({
   disabled?: boolean;
   loading?: boolean;
   /** Text colour override, for ghost actions printed on a cover. */
-  color?: string;
+  color?: ColorValue;
   fit?: boolean;
 }) {
   const look = buttonLooks[variant];
@@ -138,7 +141,7 @@ const roundLabel = (size: number) => [
   frame({ width: size, height: size }),
   contentShape(shapes.circle()),
 ];
-const roundSurface = (color: string, fill?: string) => [
+const roundSurface = (color: ColorValue, fill?: ColorValue) => [
   // Glass is light on any colour, so its symbols stay dark, as in the navigation bar.
   foregroundStyle(!fill && glass ? colors.ink : color),
   ...(fill
@@ -164,9 +167,9 @@ export function IconButton({
   label: string;
   hint?: string;
   onPress(): void;
-  color?: string;
+  color?: ColorValue;
   /** A solid circle. Without it the button is glass. */
-  background?: string;
+  background?: ColorValue;
   disabled?: boolean;
   /** Diameter. */
   size?: number;
@@ -241,7 +244,7 @@ export function MenuButton({
   icon: IconName;
   label: string;
   items: readonly MenuItem[];
-  color?: string;
+  color?: ColorValue;
   disabled?: boolean;
   size?: number;
   style?: StyleProp<ViewStyle>;

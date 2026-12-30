@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, useColorScheme, View } from 'react-native';
 import { colors } from './brand';
 import { Text } from './text';
 
-/** Matches the native splash in app.config.ts, so launch reads as one screen. */
-const SPLASH = { background: '#F7F5F0', icon: 160 };
+/** As the native splash in app.config.ts, so launch reads as one screen. */
+const ICON = 160;
 
 /** Shown between the splash and the app. Progress only appears if it takes a while. */
 export default function LaunchScreen({ message }: { message?: string }) {
+  const dark = useColorScheme() === 'dark';
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), 700);
@@ -21,9 +22,9 @@ export default function LaunchScreen({ message }: { message?: string }) {
       style={styles.screen}
     >
       <Image
-        source={require('../assets/icon.png')}
+        source={dark ? require('../assets/splash-dark.png') : require('../assets/icon.png')}
         resizeMode="contain"
-        style={{ width: SPLASH.icon, height: SPLASH.icon }}
+        style={{ width: ICON, height: ICON }}
       />
       {slow && (
         <View style={styles.progress}>
@@ -40,7 +41,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: SPLASH.background,
+    backgroundColor: colors.splash,
   },
   progress: { position: 'absolute', bottom: '18%', alignItems: 'center', gap: 12 },
   message: { fontSize: 16, lineHeight: 22, fontWeight: '500' },

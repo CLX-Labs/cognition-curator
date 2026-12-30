@@ -136,7 +136,7 @@ export function AccountDeletionRecoveryScreen() {
 }
 
 /** What happened to a deleted account, one tap away on the welcome screen. */
-export function DeletionReceiptNotice({ color }: { color: string }) {
+export function DeletionReceiptNotice() {
   const {
     deletionRecovery: record,
     deletionError,
@@ -152,10 +152,9 @@ export function DeletionReceiptNotice({ color }: { color: string }) {
       <Button
         fit
         size="compact"
-        variant="inverse"
+        variant="onDeep"
         icon="info"
         title={completed ? 'Account deleted' : 'Account deletion requested'}
-        color={color}
         onPress={() => setOpen(true)}
       />
       <Sheet

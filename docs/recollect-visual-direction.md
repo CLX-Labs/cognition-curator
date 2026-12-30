@@ -34,7 +34,20 @@ The website is **artful and editorial**, with expressive typography and asymmetr
 
 Archivo, in three cuts, is for covers and questions (condensed), page titles (expanded) and figures and answers. Interface text is the system font. Files and the licence are in `apps/mobile/assets/fonts`; they load at runtime.
 
-Interface tokens are in `apps/mobile/src/brand.ts`. Chrome is white, ink and one gray surface; blue `#1D47C9` marks the one main action and the current tab. On a deck's colour the main action takes the deck's text colour. The app is light only.
+Interface tokens are in `apps/mobile/src/brand.ts`. Chrome is white, ink and one gray surface; blue `#1D47C9` marks the one main action and the current tab. On a deck's colour the main action takes the deck's text colour.
+
+### Light and dark
+
+The app follows the system. **You → Appearance** can hold it on Light or Dark; the choice is kept on the device, not in the account (`appearance.ts`).
+
+- **Tokens carry both values.** Each colour in `brand.ts` is a light and dark pair that iOS resolves where it is drawn. Screens use the token and never ask which appearance is on. Only the status bar, the navigation theme and the launch image are chosen in code.
+- **The dark page is black.** It uses the system background, so sheets come up in the system's raised gray and match the forms beside them.
+- **Text and fills differ.** `accent` and `danger` are for words, symbols and lines, and turn lighter in the dark. `accentFill` and `dangerFill` sit under white text (`onFill`) and stay deep. A surface filled with `ink` turns light, so its text is `onInk`, never white.
+- **Covers do not change.** What is printed on a deck's colour uses the fixed `ink` and `white` from `covers.ts`. In the dark a hairline (`coverEdge`) keeps deep greens and violets apart from the page, where a shadow cannot.
+- **The review answer follows the appearance.** The question keeps the deck's colour, and the answer sheet and its controls are white or black.
+- **The session finish is ink in both.**
+
+The native splash has a dark version in `app.config.ts`, with the same background as `splash` in `brand.ts`. It follows the system, because it is drawn before the app can read a saved choice. Android stays light until its interface is chosen.
 
 ### Structure
 
@@ -74,12 +87,12 @@ Drawings are SVG sources in `scripts/generate-cover-art.mjs`, exported as white 
 - **Create.** The topic is typed onto the cover it will become. Where the cards go and how many are two menus; a new topic always starts a new deck. AI permission is asked in a sheet the first time, before anything is sent. Suggestions are cards side by side: tap to keep or leave, pencil to edit.
 - **Progress.** A recall ring, four figures as small covers, the weeks as bars. Card by card is its own list.
 - **Deck.** The cover, two figures, review, and one line per card with the time until it returns.
-- **Writing a card.** The question on the deck's colour, the answer on white, as in review.
+- **Writing a card.** The question on the deck's colour, the answer on the page, as in review.
 - **You.** A system settings page. Sync issues, recovery, AI permission, version and account deletion are pages of their own.
 
 ### Review
 
-Review takes the deck's colour full screen, with a progress segment per card. The question is the tap target; its answer rises under it as a white sheet so both stay visible, and two rating buttons appear with it.
+Review takes the deck's colour full screen, with a progress segment per card. The question is the tap target; its answer rises under it as a sheet so both stay visible, and two rating buttons appear with it.
 
 - Tap to show or hide the answer; this never records a rating.
 - Swipe right to remember. A scheduled review saves `good` and advances.
@@ -99,7 +112,9 @@ A small “Remembered” or “Review later” badge floats above the controls f
 
 ### Finishing
 
-A finished session is one fixed page on ink. The last deck's colour lifts away, the reviewed decks' posters land back on a shelf, the count ticks up, and the days the cards return are read from the schedules just saved. A session with every card remembered throws a handful of confetti in the covers' colours.
+A finished session is one fixed page on ink. The last deck's colour lifts away, the reviewed decks' posters land back on a shelf, the count ticks up, and under the shelf the cards wait in small stacks, one for each day they come back. The stacks are read from the schedules just saved. Each has its decks' colours, the number of cards on top and the day below. Up to four fit; later days share the last one.
+
+A session with every card remembered throws a handful of confetti in the covers' colours.
 
 The way out appears after 0.7 seconds (`EXIT_DELAY` in `session-complete.tsx`). A quick second tap on the last “I remember” lands where that button is, and used to close the page before it was seen.
 

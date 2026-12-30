@@ -42,10 +42,9 @@ export default function ProfileScreen() {
       <Section>
         <LinkRow title="Edit profile" icon="pencil" onPress={() => router.push('/profile/edit')} />
         <TokenRow />
-      </Section>
-      <Section>
         <PickerRow
           title="Appearance"
+          icon="contrast"
           options={appearanceChoices}
           selected={appearance}
           onSelect={(choice) => {

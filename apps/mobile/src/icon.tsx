@@ -35,7 +35,7 @@ export const symbols = {
   palette: symbol({ ios: 'paintpalette.fill', android: 'palette' }),
   trash: symbol({ ios: 'trash', android: 'delete' }),
   flame: symbol({ ios: 'flame.fill', android: 'local_fire_department' }),
-  calendar: symbol({ ios: 'calendar', android: 'calendar_month' }),
+  contrast: symbol({ ios: 'circle.lefthalf.filled', android: 'contrast' }),
   info: symbol({ ios: 'info.circle', android: 'info' }),
 } as const;
 export type IconName = keyof typeof symbols;

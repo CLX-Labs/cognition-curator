@@ -319,6 +319,7 @@ export function StepperRow({
 /** One choice from a list: a pull-down menu, or visible rows with `inline`. */
 export function PickerRow<Value extends string | null>({
   title,
+  icon,
   options,
   selected,
   onSelect,
@@ -326,6 +327,7 @@ export function PickerRow<Value extends string | null>({
   disabled = false,
 }: {
   title: string;
+  icon?: IconName;
   options: readonly { value: Value; title: string }[];
   selected: Value;
   onSelect(value: Value): void;
@@ -334,7 +336,16 @@ export function PickerRow<Value extends string | null>({
 }) {
   return (
     <Picker<number>
-      label={title}
+      label={
+        icon ? (
+          <HStack spacing={12}>
+            <Lead icon={icon} />
+            <NativeText>{title}</NativeText>
+          </HStack>
+        ) : (
+          title
+        )
+      }
       selection={options.findIndex((option) => option.value === selected)}
       onSelectionChange={(index) => {
         const next = options[index];

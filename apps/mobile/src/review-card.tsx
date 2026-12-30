@@ -14,7 +14,7 @@ import { standingMotifs, type Cover } from './covers';
 import { CoverArt, useDeckPhoto } from './deck-cover';
 import { Icon, type IconName } from './icon';
 import { nativeDriver } from './motion';
-import { ANSWER_WIDTH, fitPoster } from './poster-type';
+import { ANSWER_WIDTH, descenderRoom, fitPoster } from './poster-type';
 import { Button, IconButton, Text, colors, fonts } from './ui';
 import { isHorizontalReviewDrag, reviewSwipe } from './review-gesture';
 import { useReducedMotion } from './use-reduced-motion';
@@ -211,11 +211,16 @@ export default function ReviewCard({
   );
   // The drawing gives way before the question has to shrink or be cut short.
   const showArt = !revealed && beside.used <= beside.lines;
-  const alone = fitPoster(
-    card.front,
-    { width: room, height: revealed ? stage.height * 0.36 - 40 : stage.height - 80 },
-    { max: revealed ? 72 : 80, min: 26 * scale },
-  );
+  const fitQuestion = (height: number, max: number, min: number) =>
+    fitPoster(card.front, { width: room, height }, { max, min: min * scale });
+  // Beside an answer the question keeps to a third of the space, and takes up to
+  // half before any of it is cut. Only then is "Read in full" needed.
+  const compact = fitQuestion(stage.height * 0.36 - 40, 72, 32);
+  const alone = !revealed
+    ? fitQuestion(stage.height - 80, 80, 26)
+    : compact.used <= compact.lines
+      ? compact
+      : fitQuestion(stage.height * 0.5 - 40, 40, 24);
   const question = showArt ? beside : alone;
   const questionLines = Math.min(question.used, question.lines);
   const sheetTop = revealed ? 18 + questionLines * question.lineHeight + 24 : 0;
@@ -327,6 +332,7 @@ export default function ReviewCard({
               fontFamily: fonts.poster,
               fontSize: question.size,
               lineHeight: question.lineHeight,
+              ...descenderRoom(question.size),
               color: cover.palette.text,
             }}
           >
@@ -389,6 +395,7 @@ export default function ReviewCard({
                         fontFamily: fonts.answer,
                         fontSize: headline.size,
                         lineHeight: headline.lineHeight,
+                        ...descenderRoom(headline.size),
                         marginRight: 48,
                       }
                 }

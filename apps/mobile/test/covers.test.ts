@@ -53,3 +53,21 @@ it('sizes poster type to its box and reports what must be truncated', () => {
   expect(long.size).toBe(14);
   expect(long.lines * long.lineHeight).toBeLessThanOrEqual(box.height);
 });
+
+it('never cuts a question it says fits, down to the last line', () => {
+  const questions = [
+    'Heart chamber that pumps to the body',
+    ...catalog.decks.flatMap((entry) => entry.cards.map((card) => card.front)),
+  ];
+  // The space a question has beside its answer, on small and large phones.
+  for (const box of [
+    { width: 335, height: 128 },
+    { width: 350, height: 161 },
+    { width: 400, height: 190 },
+  ])
+    for (const question of questions) {
+      const fit = fitPoster(question, box, { max: 72, min: 24 });
+      expect(fit.lines, question).toBeGreaterThanOrEqual(fit.used);
+      expect(fit.used * fit.lineHeight, question).toBeLessThanOrEqual(box.height);
+    }
+});

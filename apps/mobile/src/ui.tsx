@@ -22,6 +22,7 @@ import { colors, fonts, gutter, radius, TypographyContext } from './brand';
 import type { CoverPalette } from './covers';
 import { Icon, type IconName } from './icon';
 import { PopWhen, PressScale } from './motion';
+import { descenderRoom } from './poster-type';
 import { Text } from './text';
 
 export { colors, fonts } from './brand';
@@ -619,7 +620,7 @@ export const s = StyleSheet.create({
   },
   eyebrow: { fontSize: 16, lineHeight: 22, fontWeight: '500', color: colors.muted },
   title: { fontFamily: fonts.display, fontSize: 31, lineHeight: 37, letterSpacing: -0.6 },
-  poster: { fontFamily: fonts.poster, fontSize: 52, lineHeight: 53 },
+  poster: { fontFamily: fonts.poster, fontSize: 52, lineHeight: 53, ...descenderRoom(52) },
   subtitle: { fontSize: 17, lineHeight: 23, color: colors.muted },
   sectionTitle: { fontSize: 19, lineHeight: 25, fontWeight: '700' },
   body: { fontSize: 16, lineHeight: 23, color: colors.muted },

@@ -11,7 +11,7 @@ import { MAX_DECK_IMAGE_LENGTH } from '@recollect/contracts';
 import { motifArt } from './art';
 import { fonts, radius } from './brand';
 import { coverFor, type Cover, type CoverSource } from './covers';
-import { fitPoster } from './poster-type';
+import { descenderRoom, fitPoster } from './poster-type';
 import { Text } from './text';
 
 export type CoverDeck = CoverSource & { imageDataUrl?: string | null };
@@ -136,6 +136,7 @@ export function DeckCover({
               fontFamily: fonts.poster,
               fontSize: title.size,
               lineHeight: title.lineHeight,
+              ...descenderRoom(title.size),
               color: cover.palette.text,
             }}
           >

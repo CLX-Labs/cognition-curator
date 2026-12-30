@@ -4,7 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Card } from '@recollect/contracts';
 import { gutter, radius } from './brand';
 import type { CoverPalette } from './covers';
-import { posterLeading } from './poster-type';
+import { descenderRoom, posterLeading } from './poster-type';
 import { Button, IconButton, Text, colors, fonts, s } from './ui';
 import { useReducedMotion } from './use-reduced-motion';
 
@@ -36,6 +36,7 @@ export function ReviewReadingSheet({
     fontSize: long ? 22 : 40,
     lineHeight: long ? 31 : Math.ceil(40 * posterLeading(card.front)),
     color: palette.text,
+    ...(long ? {} : descenderRoom(40)),
   };
   return (
     <Modal

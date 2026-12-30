@@ -18,6 +18,7 @@ import { gutter } from './brand';
 import { palettes } from './covers';
 import { DeckCover } from './deck-cover';
 import { Land } from './motion';
+import { descenderRoom } from './poster-type';
 import { ReleaseStamp } from './release-panel';
 import PublicLinks from './public-links';
 import { DeletionReceiptNotice } from './account-deletion';
@@ -121,7 +122,7 @@ export default function Login() {
         <Text
           accessibilityRole="header"
           maxFontSizeMultiplier={1.3}
-          style={{ fontFamily: fonts.poster, fontSize: 62, lineHeight: 62 }}
+          style={{ fontFamily: fonts.poster, fontSize: 62, lineHeight: 63, ...descenderRoom(62) }}
         >
           Remember what you learn
         </Text>

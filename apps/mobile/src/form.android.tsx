@@ -558,9 +558,12 @@ export function ReactNativeRow({ children }: { children: React.ReactElement }) {
 
 /** React Native content across the full width of the form, on its background. */
 export function Showcase({ children }: { children: React.ReactElement }) {
+  const room = Math.min(useWindowDimensions().width, 640) - MARGIN * 2;
   return (
     <Box contentAlignment="center" modifiers={[fillMaxWidth()]}>
-      <RNHostView matchContents>{children}</RNHostView>
+      <RNHostView matchContents>
+        <View style={{ maxWidth: room }}>{children}</View>
+      </RNHostView>
     </Box>
   );
 }

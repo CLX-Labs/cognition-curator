@@ -35,6 +35,6 @@ export const symbols = {
   flame: symbol({ ios: 'flame.fill', android: 'local_fire_department' }),
   contrast: symbol({ ios: 'circle.lefthalf.filled', android: 'contrast' }),
   search: symbol({ ios: 'magnifyingglass', android: 'search' }),
-  info: symbol({ ios: 'info.circle', android: 'info' }),
+  info: symbol({ ios: 'info.circle', android: 'info_i' }),
 } as const;
 export type IconName = keyof typeof symbols;

@@ -20,7 +20,7 @@ export function Icon({
     <Text
       allowFontScaling={false}
       accessible={false}
-      importantForAccessibility="no"
+      importantForAccessibility="no-hide-descendants"
       style={[
         {
           fontFamily: symbolFonts.filled,

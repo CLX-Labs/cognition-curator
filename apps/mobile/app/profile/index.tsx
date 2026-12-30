@@ -15,6 +15,7 @@ import { appearanceChoices, chooseAppearance, savedAppearance } from '../../src/
 import { shareJSON } from '../../src/export';
 import { ProfileHeader } from '../../src/profile-editor';
 import PublicLinks from '../../src/public-links';
+import { services } from '../../src/services';
 import { useStore } from '../../src/store';
 import { TokenRow } from '../../src/tokens-ui';
 import { reportError } from '../../src/ui';
@@ -117,11 +118,13 @@ export default function ProfileScreen() {
             })
           }
         />
-        <LinkRow
-          title="Recover an old library"
-          icon="library"
-          onPress={() => router.push('/profile/recovery')}
-        />
+        {services.legacyLibrary && (
+          <LinkRow
+            title="Recover an old library"
+            icon="library"
+            onPress={() => router.push('/profile/recovery')}
+          />
+        )}
       </Section>
       <Section>
         <LinkRow title="AI permission" icon="spark" onPress={() => router.push('/profile/ai')} />

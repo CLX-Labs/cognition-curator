@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Keyboard, StyleSheet } from 'react-native';
 import {
   AlertDialog,
+  Column,
   FlowRow,
   OutlinedTextField,
   Text as NativeText,
@@ -92,11 +93,30 @@ function Dialog({ question }: { question: Question }) {
     close();
     options?.onDismiss?.();
   };
-  // Material puts what is asked for at the end and the way out before it.
-  const ordered = [
-    ...buttons.filter((button) => button.style === 'cancel'),
-    ...buttons.filter((button) => button.style !== 'cancel'),
-  ];
+  // Material puts what is asked for at the end and the way out before it. More than
+  // two stack instead, with the way out last.
+  const stacked = buttons.length > 2;
+  const cancels = buttons.filter((button) => button.style === 'cancel');
+  const actions = buttons.filter((button) => button.style !== 'cancel');
+  const ordered = stacked ? [...actions, ...cancels] : [...cancels, ...actions];
+  const choices = ordered.map((button, index) => (
+    <TextButton
+      key={index}
+      onClick={() => close(button)}
+      colors={{
+        contentColor:
+          button.style === 'destructive'
+            ? colors.danger
+            : button.style === 'cancel'
+              ? colors.ink
+              : colors.accent,
+      }}
+    >
+      <NativeText style={{ typography: 'labelLarge', fontWeight: '600' }}>
+        {button.text ?? 'OK'}
+      </NativeText>
+    </TextButton>
+  ));
   return (
     <ComposeHost style={styles.anchor} pointerEvents="none">
       <AlertDialog
@@ -126,7 +146,7 @@ function Dialog({ question }: { question: Question }) {
                   autoCorrectEnabled: false,
                   imeAction: 'done',
                 }}
-                keyboardActions={{ onDone: () => close(ordered.at(-1)) }}
+                keyboardActions={{ onDone: () => close(actions.at(-1)) }}
                 colors={{
                   focusedIndicatorColor: colors.accent,
                   cursorColor: colors.accent,
@@ -141,26 +161,11 @@ function Dialog({ question }: { question: Question }) {
           </AlertDialog.Text>
         )}
         <AlertDialog.ConfirmButton>
-          <FlowRow horizontalArrangement="end">
-            {ordered.map((button, index) => (
-              <TextButton
-                key={index}
-                onClick={() => close(button)}
-                colors={{
-                  contentColor:
-                    button.style === 'destructive'
-                      ? colors.danger
-                      : button.style === 'cancel'
-                        ? colors.ink
-                        : colors.accent,
-                }}
-              >
-                <NativeText style={{ typography: 'labelLarge', fontWeight: '600' }}>
-                  {button.text ?? 'OK'}
-                </NativeText>
-              </TextButton>
-            ))}
-          </FlowRow>
+          {stacked ? (
+            <Column horizontalAlignment="end">{choices}</Column>
+          ) : (
+            <FlowRow horizontalArrangement="end">{choices}</FlowRow>
+          )}
         </AlertDialog.ConfirmButton>
       </AlertDialog>
     </ComposeHost>

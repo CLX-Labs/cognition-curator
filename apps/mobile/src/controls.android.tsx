@@ -67,6 +67,9 @@ export function Button({
   const compact = size === 'compact';
   const height = compact ? controlHeight(40, 20, 16) : controlHeight(56, 24, 24);
   const text = color ?? look.text;
+  // Disabled, it is a veil of what is legible on the page or the deck behind it.
+  const onCover = variant === 'onDeep' || variant === 'onPale';
+  const resting = onCover ? look.fill : (color ?? colors.ink);
   return (
     <ComposeHost
       matchContents={fit ? { horizontal: true } : false}
@@ -79,8 +82,9 @@ export function Button({
         colors={{
           containerColor: look.fill,
           contentColor: text,
-          disabledContainerColor: variant === 'ghost' ? 'transparent' : fade(colors.ink, 0.1),
-          disabledContentColor: fade(colors.ink, 0.38),
+          disabledContainerColor:
+            variant === 'ghost' ? 'transparent' : fade(resting, onCover ? 0.16 : 0.07),
+          disabledContentColor: fade(resting, 0.45),
         }}
         contentPadding={{ start: compact ? 16 : 24, end: compact ? 16 : 24, top: 0, bottom: 0 }}
         modifiers={[

@@ -7,6 +7,7 @@ import { ActionRow, FormScreen, Note, Section, Showcase, ValueRow, WebRow } from
 import { PRIVACY_URL } from '../src/public-links';
 import { fonts, Text } from '../src/ui';
 import { useTokenWallet } from '../src/tokens-ui';
+import { services } from '../src/services';
 import { useStore } from '../src/store';
 import { verifyTokenPurchase } from '../src/tokens';
 import { useSharedStyles } from '../src/shared-styles';
@@ -60,7 +61,9 @@ export default function TokensScreen() {
         <ValueRow title="Purchased" value={String(wallet.paid)} />
         <ValueRow title="Earned" value={String(wallet.earned)} />
       </Section>
-      <TokenSubscriptionPanel wallet={wallet} onChange={refresh} />
+      {(services.subscriptions || wallet.subscription.active) && (
+        <TokenSubscriptionPanel wallet={wallet} onChange={refresh} />
+      )}
       <Section
         title="Free"
         footer="Your free plan includes ten tokens each calendar month. Unused free tokens reset at the start of the next month."

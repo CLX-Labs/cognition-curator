@@ -5,6 +5,7 @@ import * as Updates from 'expo-updates';
 import { ActionRow, Note, Section, ValueRow } from './form';
 import { release, releaseLabel } from './release';
 import { useAppUpdates } from './app-updates';
+import { services } from './services';
 
 /** The running release, for the welcome screen's help sheet. */
 export const releaseStamp = releaseLabel(release.id, __DEV__, release.version);
@@ -39,7 +40,7 @@ export default function ReleasePanel() {
         result === 'ready'
           ? 'Your update is ready. Restart to use the new version.'
           : result === 'none'
-            ? 'You’re up to date for this build. New native releases appear in TestFlight.'
+            ? `You’re up to date for this build. New native releases appear in ${services.store}.`
             : 'The update could not be downloaded. Try again when connected.',
       );
     } catch (cause) {
@@ -72,7 +73,9 @@ export default function ReleasePanel() {
   }
   return (
     <>
-      <Section footer={!enabled && 'App updates are available in your installed TestFlight build.'}>
+      <Section
+        footer={!enabled && `App updates are available in your installed ${services.store} build.`}
+      >
         <ValueRow title="Release" value={releaseLabel(release.id, development, release.version)} />
         {release.commit && <ValueRow title="Commit" value={release.commit.slice(0, 7)} />}
         {currentlyRunning.isEmergencyLaunch && (

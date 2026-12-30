@@ -5,7 +5,8 @@ import { ActionRow, FieldRow, FormBody, Note, Section, ValueRow, WebRow } from '
 import { Sheet } from './sheet';
 import { useStore } from './store';
 import { Button, Text } from './ui';
-import PublicLinks from './public-links';
+import PublicLinks, { SUPPORT_URL } from './public-links';
+import { services } from './services';
 import { useSharedStyles } from './shared-styles';
 import { useColors } from './theme';
 
@@ -36,6 +37,16 @@ export function AccountDeletionForm() {
         setError(cause instanceof Error ? cause.message : 'The request could not be confirmed.');
     }
   }
+  if (!services.appleAccount)
+    return (
+      <Section
+        title="On your iPhone or iPad"
+        footer="Deleting an account needs a fresh confirmation from Sign in with Apple, which this phone does not have. Support can help if you no longer have an Apple device."
+      >
+        <Note>Open Recollect there and choose You, then Delete account.</Note>
+        <WebRow title="Support" url={SUPPORT_URL} />
+      </Section>
+    );
   return (
     <>
       <Section

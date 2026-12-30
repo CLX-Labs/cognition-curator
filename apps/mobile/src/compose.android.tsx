@@ -5,8 +5,10 @@ import {
   HorizontalDivider,
   Host,
   Icon as NativeIcon,
+  Spacer,
   Text as NativeText,
 } from '@expo/ui/jetpack-compose';
+import { size } from '@expo/ui/jetpack-compose/modifiers';
 import { tokens } from './brand';
 import type { MenuItem } from './controls';
 import type { MenuGroup } from './header';
@@ -28,7 +30,7 @@ export function ComposeHost(props: Omit<React.ComponentProps<typeof Host>, 'seed
 /** A symbol inside Compose. Without a colour it takes that of its control. */
 export function Symbol({
   name,
-  size = 24,
+  size: side = 24,
   color,
 }: {
   name: IconName | keyof typeof drawables;
@@ -39,7 +41,7 @@ export function Symbol({
   return (
     <NativeIcon
       source={drawables[drawable as keyof typeof drawables]}
-      size={Math.round(size)}
+      size={Math.round(side)}
       {...(color === undefined ? undefined : { tint: color })}
     />
   );
@@ -76,9 +78,15 @@ export function MenuContents({
         elementColors={{ textColor: color, leadingIconColor: color }}
         onClick={onClick}
       >
-        {(item.icon || item.selected) && (
+        {(item.icon || item.selected !== undefined) && (
           <DropdownMenuItem.LeadingIcon>
-            <Symbol name={item.selected ? 'check' : item.icon!} />
+            {item.selected ? (
+              <Symbol name="check" />
+            ) : item.icon ? (
+              <Symbol name={item.icon} />
+            ) : (
+              <Spacer modifiers={[size(24, 24)]} />
+            )}
           </DropdownMenuItem.LeadingIcon>
         )}
         <DropdownMenuItem.Text>

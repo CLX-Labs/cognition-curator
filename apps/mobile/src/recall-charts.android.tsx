@@ -41,6 +41,7 @@ export function RecallRing({ rate, colors }: React.ComponentProps<typeof Base.Re
 export function WeekBars({ weeks, colors }: React.ComponentProps<typeof Base.WeekBars>) {
   const { muted } = useColors();
   const [track, setTrack] = useState(0);
+  const heightOf = (count: number) => (count ? Math.max(8, (count / highest) * track) : 4);
   const highest = Math.max(1, ...weeks.map((week) => week.remembered + week.unsure));
   return (
     <View style={{ flex: 1, gap: 6 }}>
@@ -52,12 +53,11 @@ export function WeekBars({ weeks, colors }: React.ComponentProps<typeof Base.Wee
           weeks.map(({ label, remembered, unsure }, index) => (
             <View key={label} style={styles.column}>
               <View style={styles.bar}>
-                <GrowUp
-                  height={((remembered + unsure) / highest) * track}
-                  track={track}
-                  index={index}
-                >
-                  <View style={{ height: ((remembered + unsure) / highest) * track, gap: 2 }}>
+                <GrowUp height={heightOf(remembered + unsure)} track={track} index={index}>
+                  <View style={{ height: heightOf(remembered + unsure), gap: 2 }}>
+                    {!remembered && !unsure && (
+                      <View style={[styles.part, { flex: 1, backgroundColor: colors.none }]} />
+                    )}
                     {unsure > 0 && (
                       <View
                         style={[styles.part, { flex: unsure, backgroundColor: colors.unsure }]}

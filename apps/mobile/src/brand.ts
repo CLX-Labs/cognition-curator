@@ -9,6 +9,8 @@ import { createContext } from 'react';
 export const tokens = {
   /** White; black in the dark. On iOS this is the system background, raised inside a sheet. */
   background: ['#FFFFFF', '#000000'],
+  /** A sheet, where the platform does not raise the background itself. */
+  sheet: ['#FFFFFF', '#1C1C1E'],
   /** A control lying on a cover. */
   raised: ['#FFFFFF', '#2C2C2E'],
   surface: ['#F0F0ED', '#262628'],

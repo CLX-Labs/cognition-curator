@@ -49,6 +49,9 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={colors.faint}
+        // Android only; iOS uses the system's.
+        cursorColor={colors.accent}
+        selectionHandleColor={colors.accent}
         {...props}
         style={[s.input, props.multiline && { minHeight: 88, textAlignVertical: 'top' }, style]}
       />

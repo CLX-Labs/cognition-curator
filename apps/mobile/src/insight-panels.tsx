@@ -54,6 +54,9 @@ export function trendLabel(trend: RecallTrend) {
   return (trend.direction === 'improving' ? '↑ ' : '↓ ') + points + ' points';
 }
 
+/** The least a filled page needs for ring, figures and weeks. Below it the weeks give way. */
+const ROOM_FOR_WEEKS = 316;
+
 /** Recall as a ring, four figures as small covers, and the weeks as bars. */
 export function InsightSummary({
   insights,
@@ -70,6 +73,7 @@ export function InsightSummary({
   const rate = summary.recallRate === null ? null : Math.round(summary.recallRate);
   const shown = useCountUp(rate ?? 0);
   const [ring, setRing] = useState(200);
+  const [room, setRoom] = useState(Infinity);
   const figure = Math.round(Math.min(56, ring * 0.3));
   const periods = insights.weekly.slice(-8);
   const tiles: { icon: IconName; value: string | number; label: string; palette: CoverPalette }[] =
@@ -95,7 +99,10 @@ export function InsightSummary({
       },
     ];
   return (
-    <View style={[{ gap: 18 }, fill && { flex: 1, justifyContent: 'space-evenly' }]}>
+    <View
+      onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.height)}
+      style={[{ gap: 18 }, fill && { flex: 1, justifyContent: 'space-evenly' }]}
+    >
       <View
         accessible
         accessibilityLabel={
@@ -145,7 +152,7 @@ export function InsightSummary({
           </View>
         ))}
       </View>
-      {periods.some((period) => period.reviewCount > 0) && (
+      {(!fill || room >= ROOM_FOR_WEEKS) && periods.some((period) => period.reviewCount > 0) && (
         <View
           accessible
           accessibilityLabel={

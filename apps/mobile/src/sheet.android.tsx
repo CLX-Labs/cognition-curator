@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ModalBottomSheet, RNHostView, type ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { gutter } from './brand';
 import { ComposeHost, fade } from './compose.android';
 import { IconButton } from './controls';
@@ -10,6 +11,24 @@ import { useColors } from './theme';
 
 /** Of the window: tall enough to work in, with the page still showing above. */
 const TALLEST = 0.86;
+
+/** The drag handle above the content. */
+const HANDLE = 48;
+
+function useKeyboardHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) =>
+      setHeight(endCoordinates.height),
+    );
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return height;
+}
 
 /** A Material bottom sheet with React Native content, as tall as what it holds. */
 export function Sheet({
@@ -25,6 +44,8 @@ export function Sheet({
 }: React.ComponentProps<typeof SheetComponent>) {
   const colors = useColors();
   const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
   const sheet = useRef<ModalBottomSheetRef>(null);
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
@@ -43,10 +64,12 @@ export function Sheet({
     };
   }, [open, mounted]);
   if (!mounted) return null;
-  const tallest = Math.round(window.height * TALLEST);
+  const tallest = Math.round(
+    keyboard ? window.height - keyboard - insets.top - HANDLE : window.height * TALLEST,
+  );
   const full = !scroll || !detents.includes('medium');
   const ink = color ?? colors.ink;
-  const ground = background ?? colors.background;
+  const ground = background ?? colors.sheet;
   return (
     <ComposeHost style={styles.anchor} pointerEvents="none">
       <ModalBottomSheet

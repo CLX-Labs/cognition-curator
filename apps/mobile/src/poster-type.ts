@@ -1,3 +1,5 @@
+import { DESCENDER } from './descender';
+
 /** Advance widths of ArchivoPoster-ExtraBold in ems, read from the font and rounded up. */
 const widths: Record<string, number> = {};
 for (const [width, characters] of [
@@ -34,7 +36,7 @@ export function posterLeading(text: string) {
  * tail of a g or y on the last line. This draws it without moving anything below.
  */
 export function descenderRoom(size: number) {
-  const room = Math.ceil(size * 0.08);
+  const room = Math.ceil(size * DESCENDER);
   return { paddingBottom: room, marginBottom: -room };
 }
 const SPACE = widths[' ']! * SAFETY;

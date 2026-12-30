@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BackHandler, StatusBar, StyleSheet, TextInput, View, type ColorValue } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useNavigation } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts } from './brand';
@@ -27,7 +27,7 @@ const isDark = (color: ColorValue) => {
 export function Header({
   title,
   name,
-  large = false,
+  large: asked = false,
   tint,
   background,
   left,
@@ -41,16 +41,30 @@ export function Header({
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const inSheet = useInSheet();
+  const navigation = useNavigation();
+  // Tabs keep a history too, but leaving a tab is the system's back, not an arrow's.
+  const [root] = useState(() => !navigation.getState()?.index);
   const [searching, setSearching] = useState(false);
+  const large = asked || root;
   const ground = background ?? colors.background;
   const ink = tint ?? colors.ink;
   const leading: HeaderAction[] = left?.length
     ? left
     : inSheet
       ? [{ label: 'Close', icon: 'close', onPress: () => router.back() }]
-      : back && !left && router.canGoBack()
+      : back && !left && !root
         ? [{ label: 'Back', icon: 'back', onPress: () => router.back() }]
         : [];
+  // With something to lose, the system's back asks first, as the cross does.
+  const leave = !gesture && focused ? leading[0]?.onPress : undefined;
+  useEffect(() => {
+    if (!leave) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      leave();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [leave]);
   const action = (item: HeaderAction) => {
     if (item.menu)
       return (
@@ -175,6 +189,7 @@ function SearchField({ search, onClose }: { search: HeaderSearch; onClose(): voi
           placeholderTextColor={colors.muted}
           selectionColor={colors.accent}
           cursorColor={colors.accent}
+          selectionHandleColor={colors.accent}
           autoCapitalize="none"
           returnKeyType="search"
           maxFontSizeMultiplier={1.5}

@@ -3,7 +3,7 @@ import { createContext } from 'react';
 /** Interface tokens. Deck colours live in covers.ts. */
 export const colors = {
   background: '#FFFFFF',
-  surface: '#EFEFEC',
+  surface: '#F0F0ED',
   surfaceStrong: '#E6E6E3',
   bar: '#CFCFCB',
   line: '#E3E3DF',
@@ -16,18 +16,17 @@ export const colors = {
   danger: '#B42318',
 };
 
-export const radius = { cover: 6, control: 12, action: 14, sheet: 22 };
+export const radius = { cover: 10, control: 14, sheet: 28 };
 export const gutter = 20;
 
-/** Static Archivo instances; see assets/fonts/README.md. */
+/**
+ * Static Archivo instances; see assets/fonts/README.md. Archivo is for covers,
+ * questions, page titles and figures. Everything else is the system font.
+ */
 export const fonts = {
-  regular: 'Archivo-Regular',
-  medium: 'Archivo-Medium',
-  bold: 'Archivo-Bold',
-  extraBold: 'Archivo-ExtraBold',
-  /** Wide. Screen titles. */
+  /** Wide. Page titles. */
   display: 'ArchivoDisplay-ExtraBold',
-  /** Slightly condensed. Answers, figures and rating labels. */
+  /** Slightly condensed. Answers and figures. */
   answer: 'ArchivoAnswer-ExtraBold',
   /** Condensed. Covers and questions. */
   poster: 'ArchivoPoster-ExtraBold',

@@ -259,52 +259,6 @@ export function PopWhen({ when, children }: { when: boolean; children: React.Rea
   ) : null;
 }
 
-/** A small settle when something becomes current, such as a tab. */
-export function Settle({ active, children }: { active: boolean; children: React.ReactNode }) {
-  const reduceMotion = useReducedMotion();
-  const value = useRef(new Animated.Value(1)).current;
-  const previous = useRef(active);
-  useEffect(() => {
-    const became = active && !previous.current;
-    previous.current = active;
-    if (!became || reduceMotion) return;
-    value.setValue(0.78);
-    const animation = Animated.spring(value, {
-      toValue: 1,
-      speed: 26,
-      bounciness: 12,
-      useNativeDriver: nativeDriver,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [active, reduceMotion, value]);
-  return <Animated.View style={{ transform: [{ scale: value }] }}>{children}</Animated.View>;
-}
-
-/** Slides its child sideways when `on` changes, for a switch knob. */
-export function Shift({
-  on,
-  distance,
-  children,
-}: {
-  on: boolean;
-  distance: number;
-  children: React.ReactNode;
-}) {
-  const value = useAmount(on ? 1 : 0, on ? 1 : 0);
-  return (
-    <Animated.View
-      style={{
-        transform: [
-          { translateX: value.interpolate({ inputRange: [0, 1], outputRange: [0, distance] }) },
-        ],
-      }}
-    >
-      {children}
-    </Animated.View>
-  );
-}
-
 /** Covers its parent in a colour, then lifts away. It never takes touches. */
 export function Curtain({ color, height }: { color: string; height: number }) {
   const value = useEntrance();

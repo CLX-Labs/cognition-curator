@@ -1,77 +1,98 @@
 import React from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { colors, gutter, radius } from './brand';
-import { Rise } from './motion';
-import { IconButton, Text, s } from './ui';
-import { useReducedMotion } from './use-reduced-motion';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { BottomSheet, Group, Host, RNHostView } from '@expo/ui/swift-ui';
+import {
+  presentationBackground,
+  presentationDetents,
+  presentationDragIndicator,
+  type PresentationDetent,
+} from '@expo/ui/swift-ui/modifiers';
+import { colors, gutter } from './brand';
+import { IconButton } from './controls';
+import { Text } from './text';
 
-/** A bottom sheet for short choices. Renders nothing while closed. */
+/**
+ * A system sheet over the current screen, with React Native content. Pages that
+ * can be linked to are routes with a `formSheet` presentation instead.
+ */
 export function Sheet({
   open,
   title,
   onClose,
+  detents = ['medium', 'large'],
+  background = colors.background,
+  color = colors.ink,
+  scroll = true,
+  footer,
   children,
 }: {
   open: boolean;
   title: string;
   onClose(): void;
+  detents?: PresentationDetent[];
+  background?: string;
+  /** Title and close button, for a sheet in a deck's colour. */
+  color?: string;
+  scroll?: boolean;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const reduceMotion = useReducedMotion();
-  if (!open) return null;
   return (
-    <Modal
-      visible
-      transparent
-      animationType={reduceMotion ? 'none' : 'fade'}
-      onRequestClose={onClose}
-    >
-      <SafeAreaProvider>
-        <View style={styles.backdrop}>
-          <Pressable
-            accessible={false}
-            importantForAccessibility="no"
-            style={StyleSheet.absoluteFill}
-            onPress={onClose}
-          />
-          <Rise distance={64} fade={false} style={styles.frame}>
-            <SafeAreaView
-              edges={['bottom', 'left', 'right']}
-              style={styles.sheet}
-              accessibilityViewIsModal
-              onAccessibilityEscape={onClose}
-            >
-              <View style={[s.between, styles.header]}>
-                <Text accessibilityRole="header" style={[s.sectionTitle, { flex: 1 }]}>
+    <Host style={styles.anchor} pointerEvents="none">
+      <BottomSheet
+        isPresented={open}
+        onIsPresentedChange={(presented) => {
+          if (!presented) onClose();
+        }}
+      >
+        <Group
+          modifiers={[
+            presentationDetents(detents),
+            presentationDragIndicator('visible'),
+            presentationBackground(background),
+          ]}
+        >
+          <RNHostView>
+            <View style={{ flex: 1 }} onAccessibilityEscape={onClose}>
+              <View style={styles.header}>
+                <Text accessibilityRole="header" style={[styles.title, { color }]}>
                   {title}
                 </Text>
-                <IconButton icon="close" label="Close" onPress={onClose} />
+                <IconButton icon="close" label="Close" size={36} color={color} onPress={onClose} />
               </View>
-              <ScrollView
-                style={{ flexGrow: 0 }}
-                contentContainerStyle={styles.content}
-                keyboardShouldPersistTaps="handled"
-              >
-                {children}
-              </ScrollView>
-            </SafeAreaView>
-          </Rise>
-        </View>
-      </SafeAreaProvider>
-    </Modal>
+              {scroll ? (
+                <ScrollView
+                  style={{ flex: 1 }}
+                  contentContainerStyle={styles.content}
+                  keyboardShouldPersistTaps="handled"
+                  automaticallyAdjustKeyboardInsets
+                >
+                  {children}
+                </ScrollView>
+              ) : (
+                <View style={[styles.content, { flex: 1 }]}>{children}</View>
+              )}
+              {footer && <View style={styles.footer}>{footer}</View>}
+            </View>
+          </RNHostView>
+        </Group>
+      </BottomSheet>
+    </Host>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#11111180' },
-  frame: { width: '100%', maxWidth: 640, maxHeight: '82%', alignSelf: 'center' },
-  sheet: {
-    flexShrink: 1,
-    backgroundColor: colors.background,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
+  anchor: { position: 'absolute', width: 1, height: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingLeft: gutter,
+    paddingRight: 14,
+    paddingTop: 20,
+    paddingBottom: 8,
   },
-  header: { paddingLeft: gutter, paddingRight: 8, paddingTop: 10 },
-  content: { paddingHorizontal: gutter, paddingTop: 6, paddingBottom: 20, gap: 16 },
+  title: { flex: 1, fontSize: 20, lineHeight: 25, fontWeight: '700' },
+  content: { paddingHorizontal: gutter, paddingTop: 6, paddingBottom: 24, gap: 18 },
+  footer: { paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 12, gap: 8 },
 });

@@ -151,7 +151,7 @@ export class ApiClient {
     path: string,
     options: { method?: string; body?: unknown; token?: string } = {},
   ) {
-    if (!path.startsWith('/v1/')) throw new Error('Invalid API route.');
+    if (!/^\/v[12]\//.test(path)) throw new Error('Invalid API route.');
     const origin = baseUrl();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 25_000);

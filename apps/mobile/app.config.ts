@@ -20,7 +20,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   backgroundColor: '#F7F5F0',
   orientation: 'portrait',
   scheme: 'cognitioncurator',
-  userInterfaceStyle: 'light',
+  // Follows the system. You > Appearance overrides it on the device.
+  userInterfaceStyle: 'automatic',
   platforms: ['ios', 'android'],
   ios: {
     bundleIdentifier: 'collect.software.cognition-curator',
@@ -32,7 +33,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
-  android: { package: 'collect.software.cognitioncurator' },
+  android: {
+    package: 'collect.software.cognitioncurator',
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
+      monochromeImage: './assets/adaptive-icon-monochrome.png',
+      backgroundColor: '#F5DBB9',
+    },
+    predictiveBackGestureEnabled: true,
+  },
   plugins: [
     'expo-router',
     'expo-apple-authentication',
@@ -53,6 +62,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         imageWidth: 160,
         resizeMode: 'contain',
         backgroundColor: '#F7F5F0',
+        // Kept in step with `splash` in src/brand.ts.
+        ios: { dark: { image: './assets/splash-dark.png', backgroundColor: '#000000' } },
+        // Android crops the image to a circle, so it is smaller and has round corners.
+        android: {
+          image: './assets/splash-dark.png',
+          imageWidth: 150,
+          backgroundColor: '#F7F5F0',
+          dark: { image: './assets/splash-dark.png', backgroundColor: '#000000' },
+        },
       },
     ],
     ['expo-build-properties', { ios: { deploymentTarget: '18.4' } }],

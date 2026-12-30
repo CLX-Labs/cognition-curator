@@ -1,46 +1,51 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { useColorScheme, View } from 'react-native';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
+import { restoreAppearance } from '../src/appearance';
 import { StoreProvider, useStore } from '../src/store';
 import Login from '../src/login';
-import { colors, s, Text } from '../src/ui';
+import { Text } from '../src/ui';
 import { AppUpdateProvider, UpdateNotice } from '../src/app-updates';
+import { AlertHost } from '../src/alert';
+import { appFonts } from '../src/app-fonts';
 import { TypographyContext } from '../src/brand';
 import { ProfileProvider } from '../src/profile';
 import { AccountDeletionRecoveryScreen } from '../src/account-deletion';
 import TokenPurchaseObserver from '../src/token-purchase-observer';
-import manropeRegular from '../assets/fonts/Manrope-Regular.ttf';
-import manropeSemibold from '../assets/fonts/Manrope-SemiBold.ttf';
-import manropeBold from '../assets/fonts/Manrope-Bold.ttf';
-import manropeExtraBold from '../assets/fonts/Manrope-ExtraBold.ttf';
-import instrumentSerifItalic from '../assets/fonts/InstrumentSerif-Italic.ttf';
+import LaunchScreen from '../src/launch-screen';
+import { sheetRoutes, stackOptions } from '../src/sheet-routes';
+import { useReducedMotion } from '../src/use-reduced-motion';
+import { useSharedStyles } from '../src/shared-styles';
+import { useColors } from '../src/theme';
 
-const brandFonts = {
-  'Manrope-Regular': manropeRegular,
-  'Manrope-SemiBold': manropeSemibold,
-  'Manrope-Bold': manropeBold,
-  'Manrope-ExtraBold': manropeExtraBold,
-  'InstrumentSerif-Italic': instrumentSerifItalic,
-};
+// Before anything is drawn, so a saved choice never flashes the other one.
+restoreAppearance();
 
 export const unstable_settings = { initialRouteName: '(tabs)' };
 
+/** Card swipes must never dismiss a review session. */
+const fullScreen = {
+  headerShown: false,
+  gestureEnabled: false,
+  fullScreenGestureEnabled: false,
+  animation: 'fade',
+} as const;
+
 function AppNavigation() {
+  const colors = useColors();
+  const s = useSharedStyles();
   const { ready, session, initializationError, repository, deletionRecovery } = useStore();
-  if (!ready)
-    return (
-      <View style={[s.safe, { alignItems: 'center', justifyContent: 'center' }]}>
-        <ActivityIndicator color={colors.ink} />
-      </View>
-    );
+  if (!ready) return <LaunchScreen />;
   if (deletionRecovery && !deletionRecovery.localCleared) return <AccountDeletionRecoveryScreen />;
   if (initializationError)
     return (
-      <View style={[s.safe, { padding: 32, justifyContent: 'center', gap: 14 }]}>
-        <Text style={s.sectionTitle}>Your library needs attention</Text>
+      <View style={[s.safe, { padding: 20, justifyContent: 'center', gap: 14 }]}>
+        <Text accessibilityRole="header" style={s.sectionTitle}>
+          Your library needs attention
+        </Text>
         <Text style={s.body}>{initializationError}</Text>
         <Text style={s.body}>
           Your stored data has been preserved. Close and reopen the app to retry.
@@ -48,36 +53,27 @@ function AppNavigation() {
       </View>
     );
   if (!session) return <Login />;
-  if (!repository)
-    return (
-      <View style={[s.safe, { alignItems: 'center', justifyContent: 'center' }]}>
-        <ActivityIndicator color={colors.ink} />
-        <Text style={s.body}>Opening your library…</Text>
-      </View>
-    );
+  if (!repository) return <LaunchScreen message="Opening your library…" />;
   return (
     <Stack
       key={session.user.id}
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.background },
-      }}
+      screenOptions={{ ...stackOptions, contentStyle: { backgroundColor: colors.background } }}
     >
-      <Stack.Screen name="(tabs)" />
-      {/* Card swipes must never dismiss a review session. */}
-      <Stack.Screen
-        name="review"
-        options={{ gestureEnabled: false, fullScreenGestureEnabled: false }}
-      />
-      <Stack.Screen
-        name="review/[id]"
-        options={{ gestureEnabled: false, fullScreenGestureEnabled: false }}
-      />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="review" options={fullScreen} />
+      <Stack.Screen name="review/[id]" options={fullScreen} />
+      {Object.entries(sheetRoutes).map(([name, options]) => (
+        <Stack.Screen key={name} name={name} options={options} />
+      ))}
     </Stack>
   );
 }
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts(brandFonts);
+  const [fontsLoaded, fontError] = useFonts(appFonts);
+  // Navigation bars take their own appearance from the theme. Their colours are set per page.
+  const theme = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme;
+  // Read during launch, so the first screen already knows whether to move.
+  useReducedMotion();
   return (
     <SafeAreaProvider>
       <TypographyContext.Provider value={fontsLoaded}>
@@ -85,17 +81,14 @@ export default function RootLayout() {
           <ProfileProvider>
             <AppUpdateProvider>
               <TokenPurchaseObserver />
-              <StatusBar style="dark" />
-              <View style={{ flex: 1 }}>
-                {fontsLoaded || fontError ? (
-                  <AppNavigation />
-                ) : (
-                  <View style={[s.safe, { alignItems: 'center', justifyContent: 'center' }]}>
-                    <ActivityIndicator color={colors.accent} />
-                  </View>
-                )}
-                <UpdateNotice />
-              </View>
+              <StatusBar style="auto" />
+              <ThemeProvider value={theme}>
+                <View style={{ flex: 1 }}>
+                  {fontsLoaded || fontError ? <AppNavigation /> : <LaunchScreen />}
+                  <UpdateNotice />
+                  <AlertHost />
+                </View>
+              </ThemeProvider>
             </AppUpdateProvider>
           </ProfileProvider>
         </StoreProvider>

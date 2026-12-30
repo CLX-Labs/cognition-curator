@@ -128,6 +128,79 @@ final class WidgetSnapshotTests: XCTestCase {
     let value = try RecollectWidgetSnapshot.decode(data, activeOwner: owner)
     XCTAssertNil(value.reviewCards)
     XCTAssertEqual(value.card(for: Date()), card(1))
+    XCTAssertNil(value.topCard?.cover)
+  }
+
+  func testCoverSurvivesAndAnUnusableOneIsDroppedWithoutLosingTheCard() throws {
+    func covered(ground: String = "#5A2A8C", motif: String? = "steps") -> RecollectWidgetCard {
+      var value = card(1)
+      value.cover = RecollectWidgetCover(ground: ground, deep: "#3D1965", text: "#FFFFFF",
+        mark: "#DDBBFF", detail: "#9D67D6", motif: motif, emoji: nil)
+      return value
+    }
+    XCTAssertEqual(try decoded(snapshot([covered()])).reviewCards, [covered()])
+    XCTAssertEqual(try decoded(snapshot([covered(ground: "purple")])).reviewCards, [card(1)])
+    XCTAssertEqual(try decoded(snapshot([covered(motif: "../steps")])).reviewCards, [covered(motif: nil)])
+  }
+
+  func testTapsDealAndRevealOnlyForTheirOwnDayAccountAndCard() {
+    let value = snapshot([card(1), card(2), card(3)])
+    let zone = calendar()
+    let today = date("2026-11-27T17:00:00Z")
+    let tomorrow = date("2026-11-28T17:00:00Z")
+    let untouched = value.pile(for: today, turn: nil, calendar: zone)
+    XCTAssertEqual(untouched.first, value.card(for: today, calendar: zone))
+    XCTAssertEqual(untouched.count, 3)
+
+    var turn = RecollectWidgetTurn(ownerId: owner, day: RecollectWidgetSchedule.day(of: today, calendar: zone))
+    turn.dealt = 1
+    turn.revealedId = untouched[1].id
+    XCTAssertEqual(value.pile(for: today, turn: turn, calendar: zone).first, untouched[1])
+    XCTAssertTrue(value.isRevealed(untouched[1], on: today, turn: turn, calendar: zone))
+    XCTAssertFalse(value.isRevealed(untouched[0], on: today, turn: turn, calendar: zone))
+    XCTAssertEqual(value.pile(for: tomorrow, turn: turn, calendar: zone).first, value.card(for: tomorrow, calendar: zone))
+    XCTAssertFalse(value.isRevealed(untouched[1], on: tomorrow, turn: turn, calendar: zone))
+
+    let foreign = RecollectWidgetTurn(ownerId: anotherOwner, day: turn.day, dealt: 1, revealedId: untouched[0].id)
+    XCTAssertEqual(value.pile(for: today, turn: foreign, calendar: zone), untouched)
+    XCTAssertFalse(value.isRevealed(untouched[0], on: today, turn: foreign, calendar: zone))
+  }
+
+  func testDealingAlternatesDecksAndStillShowsEveryCard() {
+    func from(_ deck: String, _ index: Int) -> RecollectWidgetCard {
+      RecollectWidgetCard(id: card(index).id, question: "Q", answer: "A", deckName: deck)
+    }
+    let value = snapshot([from("A", 1), from("A", 2), from("A", 3), from("B", 4), from("B", 5), from("C", 6)])
+    let zone = calendar()
+    for day in RecollectWidgetSchedule.dates(startingAt: date("2026-11-27T17:00:00Z"), calendar: zone) {
+      let pile = value.pile(for: day, turn: nil, calendar: zone)
+      XCTAssertEqual(pile.first, value.reviewCards![RecollectWidgetSchedule.day(of: day, calendar: zone) % 6])
+      XCTAssertEqual(Set(pile.map(\.id)).count, 6)
+      XCTAssertNotEqual(pile[0].deckName, pile[1].deckName)
+      XCTAssertNotEqual(pile[1].deckName, pile[2].deckName)
+    }
+  }
+
+  func testForecastRollsForwardAtLocalMidnightWhileTheAppStaysClosed() throws {
+    let zone = calendar()
+    func week(_ start: String, _ counts: [Int]) throws -> RecollectWidgetSnapshot {
+      try decoded(RecollectWidgetSnapshot(ownerId: owner, dueCount: 2, hasCards: true, updatedAt: "now",
+        topCard: card(1), week: RecollectWidgetWeek(start: start, counts: counts)))
+    }
+    let value = try week("2026-11-27", [5, 0, 3, 0, 0, 1, 0])
+    let evening = date("2026-11-28T04:59:59Z")
+    XCTAssertEqual(value.upcoming(from: evening, calendar: zone), [5, 0, 3, 0, 0, 1, 0])
+    XCTAssertEqual(value.dueCount(for: evening, calendar: zone), 2)
+    let twoDaysOn = date("2026-11-29T05:00:00Z")
+    XCTAssertEqual(value.upcoming(from: twoDaysOn, calendar: zone), [8, 0, 0, 1, 0])
+    XCTAssertEqual(value.dueCount(for: twoDaysOn, calendar: zone), 8)
+    let expired = date("2026-12-10T12:00:00Z")
+    XCTAssertNil(value.upcoming(from: expired, calendar: zone))
+    XCTAssertEqual(value.dueCount(for: expired, calendar: zone), 2)
+    // An unusable forecast is dropped without losing the card.
+    XCTAssertNil(try week("someday", [1]).week)
+    XCTAssertNil(try week("2026-11-27", [-1]).week)
+    XCTAssertEqual(try week("someday", [1]).topCard, card(1))
   }
 
   func testEmptyPoolFallsBackAndSingleCardNeverBecomesEmpty() {

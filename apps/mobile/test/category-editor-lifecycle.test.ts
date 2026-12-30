@@ -19,11 +19,7 @@ const rig = vi.hoisted(() => ({
   error: vi.fn(),
   alert: vi.fn(),
 }));
-vi.mock('react-native', () => ({
-  View: ({ children, ...props }: any) => React.createElement('view', props, children),
-  Pressable: ({ children, ...props }: any) => React.createElement('pressable', props, children),
-  Alert: { alert: rig.alert },
-}));
+vi.mock('react-native', () => ({ Alert: { alert: rig.alert } }));
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => rig.params,
   router: { push: rig.push, back: rig.back, dismissTo: rig.dismissTo },
@@ -38,32 +34,11 @@ vi.mock('../src/store', () => ({
     },
   }),
 }));
-vi.mock('../src/brand-patterns', () => ({
-  BrandPattern: () => null,
-  DeckArtwork: () => null,
-}));
-vi.mock('../src/ui', () => {
-  const host =
-    (name: string) =>
-    ({ children, ...props }: any) =>
-      React.createElement(name, props, children);
-  return {
-    Back: host('back'),
-    Button: host('button'),
-    Field: host('field'),
-    Panel: host('panel'),
-    Screen: ({ children, action, leading, footer, ...props }: any) =>
-      React.createElement('screen', props, leading, action, children, footer),
-    Text: host('text'),
-    Empty: host('empty'),
-    colors: { lilac: '#E3D8F0' },
-    s: {},
-    reportError: rig.error,
-  };
-});
+vi.mock('../src/form', async () => (await import('./native-doubles')).form);
+vi.mock('../src/ui', () => ({ reportError: rig.error }));
 
 import Categories from '../app/categories/index';
-import CategoryDetail from '../app/categories/[id]';
+import CategorySettings from '../app/categories/settings';
 import ReviewSettingsScreen from '../app/review-settings';
 import { useActionScope } from '../src/use-action-scope';
 import { DeckCategoryPicker } from '../src/review-settings-ui';
@@ -251,10 +226,7 @@ it('requires reopening global rules when another change altered their content', 
 });
 
 it('keeps category settings open through an acknowledgement without treating it as a competing edit', async () => {
-  await mount(CategoryDetail);
-  await act(async () => {
-    button('Settings').props.onPress();
-  });
+  await mount(CategorySettings);
   const acknowledged = {
     ...rig.data!.reviewSettings!,
     version: 2,
@@ -262,7 +234,7 @@ it('keeps category settings open through an acknowledgement without treating it 
   };
   rig.data = { ...rig.data!, reviewSettings: acknowledged };
   await act(async () => {
-    renderer!.update(React.createElement(CategoryDetail));
+    renderer!.update(React.createElement(CategorySettings));
   });
   await act(async () => {
     button('Save category rules').props.onPress();
@@ -297,10 +269,7 @@ it.each(['success', 'error'])(
 );
 
 it('resets category settings on route change and ignores the previous category deletion alert', async () => {
-  await mount(CategoryDetail);
-  await act(async () => {
-    button('Settings').props.onPress();
-  });
+  await mount(CategorySettings);
   await act(async () => {
     field('Category name').props.onChangeText('Draft trivia name');
   });
@@ -310,28 +279,20 @@ it('resets category settings on route change and ignores the previous category d
   const confirm = rig.alert.mock.calls[0]![2][1].onPress;
   rig.params = { id: secondCategory.id };
   await act(async () => {
-    renderer!.update(React.createElement(CategoryDetail));
+    renderer!.update(React.createElement(CategorySettings));
   });
-  expect(renderer!.root.findByType('screen').props.title).toBe('Italian');
-  expect(button('Save category rules')).toBeUndefined();
+  expect(field('Category name').props.value).toBe('Italian');
   await act(async () => {
     confirm();
   });
   expect(rig.repo.removeCategory).not.toHaveBeenCalled();
   expect(rig.dismissTo).not.toHaveBeenCalled();
-  await act(async () => {
-    button('Settings').props.onPress();
-  });
-  expect(field('Category name').props.value).toBe('Italian');
 });
 
 it('does not dismiss a new category route when deletion of the previous category finishes', async () => {
   const pending = deferred();
   rig.completion = pending.promise;
-  await mount(CategoryDetail);
-  await act(async () => {
-    button('Settings').props.onPress();
-  });
+  await mount(CategorySettings);
   await act(async () => {
     button('Remove category').props.onPress();
   });
@@ -341,7 +302,7 @@ it('does not dismiss a new category route when deletion of the previous category
   expect(rig.repo.removeCategory).toHaveBeenCalledWith(firstCategory.id);
   rig.params = { id: secondCategory.id };
   await act(async () => {
-    renderer!.update(React.createElement(CategoryDetail));
+    renderer!.update(React.createElement(CategorySettings));
   });
   await act(async () => {
     pending.resolve();
@@ -368,10 +329,7 @@ it('keeps the displayed baseline when remote settings change during editing', as
 });
 
 it('preserves the category editor baseline instead of recreating a remotely removed category', async () => {
-  await mount(CategoryDetail);
-  await act(async () => {
-    button('Settings').props.onPress();
-  });
+  await mount(CategorySettings);
   rig.data = {
     ...rig.data!,
     reviewSettings: { ...rig.data!.reviewSettings!, version: 2, categories: [secondCategory] },
@@ -391,7 +349,7 @@ it('finishes a current-owner global save normally', async () => {
   });
   expect(rig.repo.saveReviewSettings).toHaveBeenCalledOnce();
   expect(rig.back).toHaveBeenCalledOnce();
-  expect(button('Save review rules').props.loading).toBe(false);
+  expect(button('Save review rules').props.disabled).toBe(false);
 });
 
 it('suppresses an assignment failure after its deck picker has unmounted', async () => {
@@ -401,13 +359,7 @@ it('suppresses an assignment failure after its deck picker has unmounted', async
     React.createElement(DeckCategoryPicker, { deckId: '00000000-0000-4000-8000-000000000010' }),
   );
   await act(async () => {
-    button('Change').props.onPress();
-  });
-  const choice = renderer!.root
-    .findAllByType('pressable')
-    .find((node) => node.props.accessibilityLabel === secondCategory.name)!;
-  await act(async () => {
-    choice.props.onPress();
+    renderer!.root.findByType('picker').props.onSelect(secondCategory.id);
   });
   expect(rig.repo.setDeckCategory).toHaveBeenCalledOnce();
   await act(async () => {

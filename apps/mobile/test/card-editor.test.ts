@@ -20,14 +20,33 @@ const rig = vi.hoisted(() => ({
   alert: vi.fn(),
   reportError: vi.fn(),
 }));
-vi.mock('react-native', () => ({
-  Alert: { alert: (...args: unknown[]) => rig.alert(...args) },
-  View: ({ children, ...props }: { children: React.ReactNode }) =>
-    React.createElement('view', props, children),
-  Text: ({ children, ...props }: { children: React.ReactNode }) =>
-    React.createElement('text', props, children),
-  Pressable: ({ children, ...props }: { children: React.ReactNode }) =>
-    React.createElement('pressable', props, children),
+vi.mock('react-native', async () => {
+  const host =
+    (name: string) =>
+    ({ children, ...props }: { children?: React.ReactNode }) =>
+      React.createElement(name, props, children);
+  return {
+    ...(await import('./native-doubles')).appearance,
+    Alert: { alert: (...args: unknown[]) => rig.alert(...args) },
+    Image: () => null,
+    View: host('view'),
+    ScrollView: host('scroll'),
+    Pressable: host('pressable'),
+    // A box named like the field it stands for, wherever the page places it.
+    TextInput: ({ accessibilityLabel, ...props }: { accessibilityLabel: string }) =>
+      React.createElement('field', { label: accessibilityLabel, ...props }),
+    StyleSheet: { create: <T>(styles: T) => styles },
+  };
+});
+vi.mock('../src/keyboard-area', () => ({
+  KeyboardArea: ({ children }: { children(open: boolean): React.ReactNode }) => children(false),
+}));
+vi.mock('../src/sheet', () => ({
+  Sheet: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
+    open ? React.createElement('sheet', {}, children) : null,
+}));
+vi.mock('../src/context-menu', () => ({
+  ContextMenu: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => rig.params,
@@ -64,34 +83,37 @@ vi.mock('../src/store', () => ({
 vi.mock('../src/answer-generator', () => ({
   default: (props: Record<string, unknown>) => React.createElement('answer-generator', props),
 }));
-vi.mock('../src/brand-patterns', () => ({ BrandPattern: () => null, DeckArtwork: () => null }));
-vi.mock('../src/deck-sharing', () => ({ default: () => null }));
-vi.mock('../src/deck-photo', () => ({ chooseDeckPhoto: async () => null }));
-// Publishing has its own lifecycle suite; keep this fixture focused on local card editing.
-vi.mock('../src/deck-marketplace', () => ({ default: () => null }));
-vi.mock('../src/marketplace-ui', () => ({ MarketplaceEntry: () => null }));
-vi.mock('../src/ui', () => ({
+vi.mock('../src/deck-cover', () => ({
+  CoverArt: () => null,
+  DeckCover: () => null,
+  useDeckPhoto: () => ({ photo: null, onError: () => {} }),
+}));
+vi.mock('../src/motion', () => {
+  const plain = ({ children }: { children?: React.ReactNode }) => children;
+  return { ArrivalGroup: plain, Rise: plain, Land: plain };
+});
+vi.mock('../src/icon', () => ({ Icon: () => null }));
+vi.mock('../src/marketplace-catalog', () => ({ default: () => null }));
+vi.mock('../src/shelf', () => ({
+  CoverGrid: ({ items, render }: any) => items.map((item: object) => render(item, 150, 0)),
+  ShelfDeck: ({ label, onPress }: { label: string; onPress(): void }) =>
+    React.createElement('pressable', { accessibilityLabel: label, onPress }),
+}));
+vi.mock('../src/ui', async () => ({
+  Screen: (await import('./native-doubles')).Screen,
   Text: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('text', props, children),
+  Button: ({ label, ...props }: { label?: string; title: string }) =>
+    React.createElement('button', { ...props, title: label ?? props.title }),
+  Choices: () => null,
+  Empty: ({ action, ...props }: { action?: React.ReactNode }) =>
+    React.createElement('empty', props, action),
+  Field: (props: Record<string, unknown>) => React.createElement('field', props),
+  SyncNotice: () => null,
   colors: {},
+  fonts: {},
   s: {},
   reportError: (...args: unknown[]) => rig.reportError(...args),
-  Screen: ({
-    children,
-    leading,
-    footer,
-    ...props
-  }: {
-    children: React.ReactNode;
-    leading: React.ReactNode;
-    footer: React.ReactNode;
-  }) => React.createElement('screen', props, leading, children, footer),
-  Back: (props: Record<string, unknown>) => React.createElement('back', props),
-  Button: (props: Record<string, unknown>) => React.createElement('button', props),
-  Field: (props: Record<string, unknown>) => React.createElement('field', props),
-  Panel: ({ children, ...props }: { children: React.ReactNode }) =>
-    React.createElement('panel', props, children),
-  Empty: (props: Record<string, unknown>) => React.createElement('empty', props),
 }));
 import CardEditor from '../app/cards/[id]';
 import DeckDetail from '../app/decks/[id]';
@@ -149,7 +171,7 @@ it('saves successive cards in the chosen deck, clears fields, and changes only t
   expect(
     renderer!.root.findAllByType('button').some((node) => node.props.title === 'Delete card'),
   ).toBe(false);
-  expect(renderer!.root.findByType('screen').props.subtitle).toBe('In Literature');
+  expect(renderer!.root.findByType('screen').props.title).toBe('Literature');
   expect(renderer!.root.findByType('answer-generator').props.cardId).toBe('new');
   await enter(' First question ', ' First answer ');
   await act(async () => button('Save & add another').props.onPress());
@@ -239,10 +261,11 @@ it('explains a pending answer save lock and enables saving again after Set aside
   await act(async () => renderer!.root.findByType('answer-generator').props.onPendingChange(false));
   expect(button('Save & add another').props.disabled).toBe(false);
 });
-it('asks before discarding unsaved card entry on the visible Back action', async () => {
+it('asks before discarding unsaved card entry, and holds the sheet open until then', async () => {
   await mount();
   await enter('Unsaved question', 'Unsaved answer');
-  await act(async () => renderer!.root.findByType('back').props.onPress());
+  expect(renderer!.root.findByType('screen').props.gesture).toBe(false);
+  await act(async () => button('Close').props.onPress());
   expect(rig.dismissTo).not.toHaveBeenCalled();
   expect(rig.alert).toHaveBeenCalledWith(
     'Discard unsaved edits?',
@@ -264,8 +287,6 @@ it('offers deletion without opening optional details and removes only after conf
   rig.params = { id: rig.card.id };
   const baseline = rig.card;
   await mount();
-  const details = renderer!.root.findByType('panel');
-  expect(details.findAllByType('button')).toHaveLength(0);
   expect(renderer!.root.findAllByType('field').map((node) => node.props.label)).toEqual([
     'Question',
     'Answer',
@@ -332,6 +353,10 @@ function populateDeck(count: number) {
     schedule: initialSchedule(when),
   }));
 }
+const pressable = (label: string) =>
+  renderer!.root
+    .findAllByType('pressable')
+    .find((node) => node.props.accessibilityLabel === label)!;
 const renderedCards = () =>
   renderer!.root
     .findAllByType('pressable')
@@ -358,74 +383,72 @@ it('offers both due review and all-card practice for the same deck with due card
     pathname: '/review',
     params: { deckId: 'deck-id', practice: 'true' },
   });
-  expect(renderer!.root.findByType('back').props.label).toBe('Decks');
-  await act(async () => renderer!.root.findByType('back').props.onPress());
+});
+it('bounds a large deck’s rows while searching all cards and offers its options in one menu', async () => {
+  rig.params = { id: 'deck-id' };
+  populateDeck(95);
+  await act(async () => {
+    renderer = create(React.createElement(DeckDetail));
+  });
+  expect(renderedCards()).toHaveLength(40);
+  await act(async () => button('Show more of 95 cards').props.onPress());
+  expect(renderedCards()).toHaveLength(80);
+  const search = renderer!.root.findByType('search');
+  await act(async () => search.props.onChange('last-card'));
+  expect(renderedCards()).toHaveLength(1);
+  expect(renderedCards()[0]!.props.accessibilityLabel).toContain('Edit card: Question 94');
+  await act(async () => search.props.onChange(''));
+  expect(renderedCards().length).toBeGreaterThan(1);
+  expect(button('Delete deck').props.destructive).toBe(true);
+  await act(async () => button('Delete deck').props.onPress());
+  expect(rig.remove).not.toHaveBeenCalled();
+  const actions = rig.alert.mock.calls.at(-1)![2] as { text: string; onPress?: () => void }[];
+  await act(async () => actions.find((action) => action.text === 'Delete deck')!.onPress!());
+  expect(rig.remove).toHaveBeenCalledExactlyOnceWith('deck', 'deck-id', rig.deck);
   expect(rig.dismissTo).toHaveBeenLastCalledWith('/decks');
 });
-it('bounds a large deck to 20 card rows while searching all cards and resetting pagination', async () => {
-  rig.params = { id: 'deck-id' };
-  populateDeck(45);
-  await act(async () => {
-    renderer = create(React.createElement(DeckDetail));
-  });
-  expect(renderedCards()).toHaveLength(20);
-  const pressables = renderer!.root.findAllByType('pressable');
-  expect(pressables[0]!.props.accessibilityLabel).toBe('Deck settings');
-  expect(
-    renderer!.root.findAllByType('button').some((node) => node.props.title === 'Delete deck'),
-  ).toBe(false);
-  await act(async () => button('Show more cards').props.onPress());
-  expect(renderedCards()).toHaveLength(40);
-  await act(async () => field('Search cards').props.onChangeText('last-card'));
-  expect(renderedCards()).toHaveLength(1);
-  expect(renderedCards()[0]!.props.accessibilityLabel).toBe('Edit card: Question 44');
-  await act(async () => field('Search cards').props.onChangeText(''));
-  expect(renderedCards()).toHaveLength(20);
-  await act(async () => renderer!.root.findAllByType('pressable')[0]!.props.onPress());
-  expect(button('Delete deck')).toBeDefined();
-});
-it('hands generation an explicit deck destination and keeps Add card one tap away', async () => {
+it('hands generation an explicit deck destination and offers writing a card beside it', async () => {
   rig.params = { id: 'deck-id' };
   await act(async () => {
     renderer = create(React.createElement(DeckDetail));
   });
-  await act(async () => button('Generate cards').props.onPress());
+  await act(async () => button('Suggest cards').props.onPress());
   expect(rig.dismissTo).toHaveBeenCalledWith({
     pathname: '/generate',
     params: { deckId: 'deck-id', fromDeck: 'true' },
   });
-  await act(async () => button('+ Add card').props.onPress());
+  await act(async () => button('Write a card').props.onPress());
   expect(rig.push).toHaveBeenCalledWith({
     pathname: '/cards/[id]',
     params: { id: 'new', deckId: 'deck-id' },
   });
 });
-it('opens the image editor by tapping the deck header artwork', async () => {
+it('opens the cover editor by tapping the deck header artwork', async () => {
   rig.params = { id: 'deck-id' };
   await act(async () => {
     renderer = create(React.createElement(DeckDetail));
   });
-  const action = renderer!.root.findByType('screen').props.action;
-  expect(action.props.accessibilityLabel).toBe('Change deck image');
-  await act(async () => action.props.onPress());
-  expect(button('Choose image')).toBeDefined();
-  expect(button('Save changes')).toBeDefined();
+  await act(async () => pressable('Change cover').props.onPress());
+  expect(rig.push).toHaveBeenCalledWith({ pathname: '/decks/edit', params: { id: 'deck-id' } });
 });
 it('opens a deck from the entire row and matches its description in library search', async () => {
   rig.deck = { ...rig.deck!, description: 'Fiction and authors' };
   await act(async () => {
     renderer = create(React.createElement(Decks));
   });
-  const row = renderer!.root.findByType('pressable');
-  expect(row.props.accessibilityLabel).toContain('Open Literature');
+  const rows = () =>
+    renderer!.root
+      .findAllByType('pressable')
+      .filter((node) => String(node.props.accessibilityLabel).startsWith('Open Literature'));
+  const row = rows()[0]!;
   await act(async () => row.props.onPress());
   expect(rig.push).toHaveBeenCalledWith({
     pathname: '/decks/[id]',
     params: { id: 'deck-id' },
   });
-  await act(async () => field('Search decks').props.onChangeText('authors'));
-  expect(renderer!.root.findAllByType('pressable')).toHaveLength(1);
-  await act(async () => field('Search decks').props.onChangeText('  missing  '));
-  expect(renderer!.root.findAllByType('pressable')).toHaveLength(0);
+  await act(async () => renderer!.root.findByType('search').props.onChange('authors'));
+  expect(rows()).toHaveLength(1);
+  await act(async () => renderer!.root.findByType('search').props.onChange('  missing  '));
+  expect(rows()).toHaveLength(0);
   expect(renderer!.root.findByType('empty').props.title).toBe('No decks found');
 });

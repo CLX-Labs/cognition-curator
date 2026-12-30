@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Repository } from './repository';
-import { Button, Panel, Text, s } from './ui';
-import { aiConsentListeners, hasAIConsent, saveAIConsent } from './ai-consent';
+import { Note, Section, ToggleRow } from './form';
+import { AI_CONSENT_TEXT, aiConsentListeners, hasAIConsent, saveAIConsent } from './ai-consent';
 
 export function useAIConsent(repository: Repository | null) {
   const [state, setState] = useState<{
@@ -77,45 +77,23 @@ export function useAIConsent(repository: Repository | null) {
     setAllowed,
   };
 }
-export function AIPermissionPanel({
-  consent,
-  settings = false,
-}: {
-  consent: ReturnType<typeof useAIConsent>;
-  settings?: boolean;
-}) {
-  if (consent.allowed && !settings) return null;
+/** The same permission in the account's settings, where it can be withdrawn. */
+export function AIPermissionSection({ consent }: { consent: ReturnType<typeof useAIConsent> }) {
   return (
-    <Panel style={{ padding: 18 }}>
-      <Text style={s.sectionTitle}>
-        {consent.allowed ? 'AI generation is enabled' : 'Before you generate with AI'}
-      </Text>
-      <Text style={s.body}>
-        With your permission, Recollect sends your question or deck title, topic and generation
-        prompt to Anthropic to suggest cards or answers. When expanding a deck, up to 40 existing
-        card questions are included as context.
-      </Text>
-      <Text style={s.caption}>
-        Your profile and Apple sign-in identifiers are not intentionally included in the AI prompt.
-      </Text>
-      <Text style={s.caption}>
-        This is optional. Write and practice cards without AI. Permission applies to this signed-in
-        account on this device. You can revoke it here in You; requests already sent cannot be
-        recalled.
-      </Text>
-      {!!consent.error && (
-        <Text accessibilityRole="alert" style={s.caption}>
-          {consent.error}
-        </Text>
-      )}
-      <Button
-        title={consent.allowed ? 'Revoke AI sharing permission' : 'Allow sharing with Anthropic'}
-        variant="secondary"
-        size="compact"
-        loading={consent.busy}
-        disabled={!consent.loaded || consent.busy}
-        onPress={() => void consent.setAllowed(!consent.allowed)}
-      />
-    </Panel>
+    <>
+      <Section footer={AI_CONSENT_TEXT.control}>
+        <ToggleRow
+          title="Allow sharing with Anthropic"
+          icon="spark"
+          value={consent.allowed}
+          disabled={!consent.loaded || consent.busy}
+          onChange={(allowed) => void consent.setAllowed(allowed)}
+        />
+        {!!consent.error && <Note tone="danger">{consent.error}</Note>}
+      </Section>
+      <Section title="What is sent" footer={AI_CONSENT_TEXT.excluded}>
+        <Note>{AI_CONSENT_TEXT.sent}</Note>
+      </Section>
+    </>
   );
 }

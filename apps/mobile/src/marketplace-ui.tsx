@@ -1,11 +1,21 @@
-import React, { useState } from 'react';
-import { Alert, Linking, Pressable, Switch, View } from 'react-native';
+import React from 'react';
+import { ActivityIndicator, Linking, View } from 'react-native';
 import { router } from 'expo-router';
 import type { MarketplaceListing } from '@recollect/contracts';
-import { BrandPattern, DeckArtwork } from './brand-patterns';
+import { DeckCover } from './deck-cover';
+import { plural } from './forecast';
+import { Section, ToggleRow } from './form';
 import { marketplaceApi } from './marketplace-api';
+import { ShelfDeck } from './shelf';
 import { useCommunityResource } from './community-api';
-import { Button, Field, Panel, Text, colors, reportError, s } from './ui';
+import { Button, Text, reportError } from './ui';
+import { useSharedStyles } from './shared-styles';
+import { useColors } from './theme';
+import { Alert } from './alert';
+
+export function openGuidelines() {
+  void Linking.openURL('https://recollect-ai.netlify.app/community-guidelines/').catch(reportError);
+}
 
 export function MarketplaceFeedback({
   loading,
@@ -16,22 +26,21 @@ export function MarketplaceFeedback({
   error: string | null;
   retry(): void;
 }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   if (error)
     return (
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 10 }}>
         <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
           {error}
         </Text>
-        <Button title="Try again" variant="secondary" size="compact" onPress={retry} />
+        <Button title="Try again" icon="sync" variant="secondary" onPress={retry} />
       </View>
     );
-  return loading ? (
-    <Text accessibilityLiveRegion="polite" style={s.caption}>
-      Opening the marketplace…
-    </Text>
-  ) : null;
+  return loading ? <ActivityIndicator color={colors.ink} style={{ paddingVertical: 24 }} /> : null;
 }
 
+/** A switch with the wording that explains it. */
 export function MarketplaceToggle({
   title,
   detail,
@@ -46,161 +55,87 @@ export function MarketplaceToggle({
   onChange(enabled: boolean): void;
 }) {
   return (
-    <View style={{ gap: 6 }}>
-      <View style={s.between}>
-        <Text style={[s.label, { flex: 1 }]}>{title}</Text>
-        <Switch
-          accessibilityLabel={title}
-          value={value}
-          onValueChange={onChange}
-          disabled={disabled}
-          trackColor={{ false: colors.line, true: colors.accent }}
-        />
-      </View>
-      <Text style={s.caption}>{detail}</Text>
-    </View>
+    <Section footer={detail}>
+      <ToggleRow title={title} value={value} disabled={disabled} onChange={onChange} />
+    </Section>
   );
 }
 
-export function MarketplaceMetrics({ listing }: { listing: MarketplaceListing }) {
+/** Only what the publisher chose to show. */
+export function marketplaceMetrics(listing: MarketplaceListing) {
   const usage = listing.showUsageStats ? listing.usageStats : null;
-  const recall =
-    usage?.recallBand === 'mostly_remembered'
-      ? 'Mostly remembered'
-      : usage?.recallBand === 'mostly_not_sure'
-        ? 'Mostly unsure'
-        : 'Mixed recall';
+  return [
+    ...(listing.showDownloadCount && listing.downloadCount !== null
+      ? [{ title: 'Downloads', value: String(listing.downloadCount) }]
+      : []),
+    ...(usage
+      ? [
+          { title: 'Learners, last 30 days', value: usage.learnerBand },
+          { title: 'Reviews, last 30 days', value: usage.reviewBand },
+          {
+            title: 'Recall',
+            value:
+              usage.recallBand === 'mostly_remembered'
+                ? 'Mostly remembered'
+                : usage.recallBand === 'mostly_not_sure'
+                  ? 'Mostly unsure'
+                  : 'Mixed recall',
+          },
+        ]
+      : []),
+  ];
+}
+
+export function MarketplaceListingCard({
+  listing,
+  width,
+}: {
+  listing: MarketplaceListing;
+  width: number;
+}) {
+  const s = useSharedStyles();
+  const { download } = listing;
   return (
-    <View style={{ gap: 7 }}>
-      {listing.showDownloadCount && listing.downloadCount !== null && (
-        <Text style={s.caption}>
-          {listing.downloadCount} {listing.downloadCount === 1 ? 'download' : 'downloads'}
-        </Text>
-      )}
-      {!!usage && (
-        <View style={{ gap: 3 }}>
-          <Text style={s.eyebrow}>PRACTICE / LAST 30 DAYS</Text>
-          <Text style={s.caption}>
-            {usage.learnerBand} contributing learners · {usage.reviewBand} reviews
-          </Text>
-          <Text style={s.caption}>{recall}</Text>
-        </View>
-      )}
+    <View style={{ width, gap: 8 }}>
+      <ShelfDeck
+        deck={{ id: listing.id, ...listing.deck }}
+        width={width}
+        mark={!listing.isPublished ? { icon: 'pause' } : download ? { icon: 'check' } : undefined}
+        label={[
+          'Preview ' + listing.deck.name,
+          'by ' + listing.publisher.name,
+          plural(listing.cardCount, 'card'),
+          download && 'in your library, version ' + download.version,
+          download && download.version < listing.version && 'newer publication available',
+          !listing.isPublished && 'unpublished, visible only to you',
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        onPress={() => router.push({ pathname: '/marketplace/[id]', params: { id: listing.id } })}
+      />
+      <Text accessible={false} numberOfLines={1} style={s.caption}>
+        {listing.publisher.name} · {listing.cardCount}
+      </Text>
     </View>
   );
 }
 
-export function MarketplaceListingCard({ listing }: { listing: MarketplaceListing }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={'Preview ' + listing.deck.name}
-      onPress={() => router.push({ pathname: '/marketplace/[id]', params: { id: listing.id } })}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
-    >
-      <Panel
-        style={{ padding: 20, gap: 12, borderLeftWidth: 4, borderLeftColor: listing.deck.color }}
-      >
-        <View style={[s.row, { alignItems: 'flex-start' }]}>
-          <DeckArtwork
-            id={listing.id}
-            color={listing.deck.color}
-            icon={listing.deck.icon}
-            imageDataUrl={listing.deck.imageDataUrl}
-            size={60}
-          />
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={s.sectionTitle}>{listing.deck.name}</Text>
-            <Text style={s.caption}>
-              By {listing.publisher.name} · {listing.cardCount} cards
-            </Text>
-            {!!listing.deck.description && (
-              <Text numberOfLines={2} style={s.caption}>
-                {listing.deck.description}
-              </Text>
-            )}
-          </View>
-          <Text style={{ color: colors.accent, fontSize: 24 }}>›</Text>
-        </View>
-        <MarketplaceMetrics listing={listing} />
-        {!!listing.download && (
-          <Text style={s.caption}>
-            Downloaded version {listing.download.version}
-            {listing.download.version < listing.version ? ' · Newer publication available' : ''}
-          </Text>
-        )}
-        {!listing.isPublished && <Text style={s.caption}>Unpublished · visible only to you</Text>}
-      </Panel>
-    </Pressable>
+/** Report or block a publisher, for the preview's menu. */
+export function useMarketplaceSafety(listing: MarketplaceListing | undefined) {
+  const action = useCommunityResource(
+    'marketplace-safety:' + (listing?.id ?? ''),
+    async () => true,
+    false,
   );
-}
-
-export function MarketplaceEntry() {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Explore the deck marketplace"
-      onPress={() => router.push('/marketplace')}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
-    >
-      <Panel tint style={{ gap: 10 }}>
-        <View style={s.between}>
-          <Text style={s.eyebrow}>LEARN FROM EACH OTHER</Text>
-          <BrandPattern variant="orbit" width={50} height={24} />
-        </View>
-        <Text style={[s.editorial, { fontSize: 30, lineHeight: 36 }]}>
-          A little shared curiosity.
-        </Text>
-        <Text style={s.body}>Explore community decks. Keep a copy. Make it your own.</Text>
-        <Text style={[s.label, { color: colors.accent }]}>Explore the marketplace →</Text>
-      </Panel>
-    </Pressable>
-  );
-}
-
-export function MarketplaceGuidelines() {
-  return (
-    <Button
-      title="Community guidelines ↗"
-      variant="ghost"
-      size="compact"
-      onPress={() =>
-        void Linking.openURL('https://recollect-ai.netlify.app/community-guidelines/').catch(
-          reportError,
-        )
-      }
-    />
-  );
-}
-
-export function MarketplaceSafety({ listing }: { listing: MarketplaceListing }) {
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState<'inappropriate' | 'harassment' | 'spam' | 'other'>(
-    'inappropriate',
-  );
-  const [details, setDetails] = useState('');
-  const [sent, setSent] = useState(false);
-  const action = useCommunityResource('marketplace-safety:' + listing.id, async () => true, false);
-  const reasons = [
-    ['inappropriate', 'Inappropriate content'],
-    ['harassment', 'Harassment'],
-    ['spam', 'Spam'],
-    ['other', 'Something else'],
-  ] as const;
-  async function report() {
-    const result = await action.run('report', (ownerId) =>
-      marketplaceApi.report(ownerId, listing.id, {
-        reason,
-        ...(details.trim() ? { details: details.trim() } : {}),
-      }),
-    );
-    if (result) {
-      setSent(true);
-      setOpen(false);
-      setDetails('');
-    }
+  function report() {
+    if (listing)
+      router.push({
+        pathname: '/report',
+        params: { listingId: listing.id, name: listing.deck.name },
+      });
   }
   function block() {
+    if (!listing) return;
     Alert.alert(
       'Block ' + listing.publisher.name + '?',
       'Their marketplace decks will disappear for you, and your aggregate practice contribution to them will stop. Existing downloaded copies stay in your library. This also ends any friendship and shared recall access between you.',
@@ -213,83 +148,13 @@ export function MarketplaceSafety({ listing }: { listing: MarketplaceListing }) 
             void action
               .run('block', (ownerId) => marketplaceApi.block(ownerId, listing.id))
               .then((done) => {
-                if (done) router.dismissTo('/marketplace');
+                if (done) router.dismissTo({ pathname: '/decks', params: { side: 'discover' } });
               }),
         },
       ],
     );
   }
-  return (
-    <Panel>
-      <Text style={s.sectionTitle}>Keep this a good place to learn.</Text>
-      {sent && (
-        <Text accessibilityLiveRegion="polite" style={s.label}>
-          Report received. Thank you for letting us know.
-        </Text>
-      )}
-      <MarketplaceFeedback loading={false} error={action.error} retry={() => setOpen(true)} />
-      {open ? (
-        <>
-          {reasons.map(([value, title]) => (
-            <Pressable
-              key={value}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: reason === value }}
-              disabled={!!action.busy}
-              onPress={() => setReason(value)}
-              style={[s.row, { minHeight: 44 }]}
-            >
-              <Text style={{ color: colors.accent }}>{reason === value ? '●' : '○'}</Text>
-              <Text style={s.label}>{title}</Text>
-            </Pressable>
-          ))}
-          <Field
-            label="Anything else we should know?"
-            hint="Optional. Avoid passwords or unrelated personal information."
-            value={details}
-            onChangeText={setDetails}
-            multiline
-            maxLength={2000}
-            editable={!action.busy}
-          />
-          <Button
-            title="Send report"
-            size="compact"
-            disabled={!!action.busy}
-            loading={action.busy === 'report'}
-            onPress={() => void report()}
-          />
-          <Button
-            title="Cancel report"
-            size="compact"
-            variant="ghost"
-            disabled={!!action.busy}
-            onPress={() => setOpen(false)}
-          />
-        </>
-      ) : (
-        <Button
-          title="Report this deck"
-          variant="secondary"
-          size="compact"
-          disabled={!!action.busy}
-          onPress={() => {
-            setSent(false);
-            setOpen(true);
-          }}
-        />
-      )}
-      <Button
-        title={'Block ' + listing.publisher.name}
-        variant="ghost"
-        size="compact"
-        disabled={!!action.busy}
-        loading={action.busy === 'block'}
-        onPress={block}
-      />
-      <MarketplaceGuidelines />
-    </Panel>
-  );
+  return { report, block, error: action.error };
 }
 
 export function MarketplaceUsageConsent({
@@ -309,5 +174,20 @@ export function MarketplaceUsageConsent({
       onChange={onChange}
       detail="Include my reviews of these downloaded cards in broad marketplace trends. Results appear only with at least 5 contributing learners, and only if the publisher shows usage. Your name, answers, and individual history are never shown here. Turning this off removes your past and future contribution."
     />
+  );
+}
+
+/** A cover on a form page. */
+export function FormCover({
+  deck,
+  width = 150,
+}: {
+  deck: React.ComponentProps<typeof DeckCover>['deck'];
+  width?: number;
+}) {
+  return (
+    <View style={{ borderRadius: 10, boxShadow: '0 10px 24px rgba(17, 17, 17, 0.16)' }}>
+      <DeckCover deck={deck} width={width} />
+    </View>
   );
 }

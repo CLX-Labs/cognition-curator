@@ -1,11 +1,20 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Platform, StyleSheet } from 'react-native';
-import { Text, colors } from './ui';
+import { Animated, Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Icon } from './icon';
+import { Text } from './ui';
 import { useReducedMotion } from './use-reduced-motion';
+import { useColors } from './theme';
 
 export type ReviewFeedback = { id: number; remembered: boolean };
 
-export function ReviewFeedbackCue({ feedback }: { feedback: ReviewFeedback | null }) {
+export function ReviewFeedbackCue({
+  feedback,
+  style,
+}: {
+  feedback: ReviewFeedback | null;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const colors = useColors();
   const reduceMotion = useReducedMotion();
   const opacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -22,6 +31,7 @@ export function ReviewFeedbackCue({ feedback }: { feedback: ReviewFeedback | nul
   }, [feedback, reduceMotion, opacity]);
 
   if (!feedback) return null;
+  const color = feedback.remembered ? colors.onInk : colors.ink;
   return (
     <Animated.View
       testID="review-feedback"
@@ -30,10 +40,14 @@ export function ReviewFeedbackCue({ feedback }: { feedback: ReviewFeedback | nul
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.badge,
-        { backgroundColor: feedback.remembered ? colors.yellow : colors.lilac, opacity },
+        { backgroundColor: feedback.remembered ? colors.ink : colors.surfaceStrong, opacity },
+        style,
       ]}
     >
-      <Text style={styles.label}>{feedback.remembered ? '✓ Remembered' : '↺ Review later'}</Text>
+      <Icon name={feedback.remembered ? 'check' : 'again'} size={16} color={color} />
+      <Text style={[styles.label, { color }]}>
+        {feedback.remembered ? 'Remembered' : 'Review later'}
+      </Text>
     </Animated.View>
   );
 }
@@ -41,11 +55,14 @@ export function ReviewFeedbackCue({ feedback }: { feedback: ReviewFeedback | nul
 const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
-    top: -40,
-    right: 22,
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    top: -52,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
   },
-  label: { color: colors.ink, fontSize: 13, lineHeight: 18, fontWeight: '700' },
+  label: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
 });

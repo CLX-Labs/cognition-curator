@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { generationRequestSchema } from '@recollect/contracts';
 import { useStore } from './store';
@@ -11,10 +11,14 @@ import {
   prepareGeneration,
   type GenerationWorkflow,
 } from './generation';
-import { Button, Panel, colors, s, Text } from './ui';
+import { Sheet } from './sheet';
+import { Button, Text } from './ui';
 import { useAppActive, usePolling } from './polling';
-import { AIPermissionPanel, useAIConsent } from './ai-consent-ui';
+import { AIConsentSheet } from './ai-consent-sheet';
+import { useAIConsent } from './ai-consent-ui';
 import { GenerationTokenNotice } from './tokens-ui';
+import { useSharedStyles } from './shared-styles';
+import { useColors } from './theme';
 
 export default function AnswerGenerator({
   cardId,
@@ -35,6 +39,8 @@ export default function AnswerGenerator({
   onRestoreQuestion(question: string): void;
   onPendingChange?(pending: boolean): void;
 }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   const focused = useIsFocused();
   const active = useAppActive();
   const { repository, sync, refresh } = useStore();
@@ -44,6 +50,7 @@ export default function AnswerGenerator({
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const alive = useRef(false);
   const inFlight = useRef(false);
   const scope = useRef(0);
@@ -212,6 +219,7 @@ export default function AnswerGenerator({
         throw new Error(
           'Your answer is saved. Restore the saved question to use it without another token.',
         );
+      setOpen(false);
       onUse(complete.answerAcceptance!.answer!);
     } catch (cause) {
       if (current()) {
@@ -230,106 +238,145 @@ export default function AnswerGenerator({
       }
     }
   }
+  const succeeded = state?.job?.status === 'succeeded';
+  // Something to decide opens the draft by itself; closing it keeps it one tap away.
+  const stage =
+    error ??
+    (state && !state.accepted
+      ? state.job
+        ? succeeded
+          ? 'ready:' + state.job.id
+          : null
+        : busy
+          ? null
+          : 'saved:' + state.request.operationId
+      : null);
+  useEffect(() => {
+    setOpen(!!stage);
+  }, [stage]);
+  const [askingConsent, setAskingConsent] = useState(false);
+  const waiting = useRef(false);
+  function ask() {
+    if (state && (succeeded || error || !state.job)) return setOpen(true);
+    if (consent.allowed) return generate();
+    waiting.current = true;
+    setAskingConsent(true);
+  }
+  useEffect(() => {
+    if (!consent.allowed || !waiting.current) return;
+    waiting.current = false;
+    setAskingConsent(false);
+    generate();
+  }, [consent.allowed]);
+  const receipt = !!state?.answerAcceptance && !state.accepted;
   return (
-    <View style={{ gap: 10 }}>
-      <AIPermissionPanel consent={consent} />
-      <GenerationTokenNotice refreshKey={state?.accepted ? 'accepted' : state?.job?.id} />
-      {!pending && state?.job?.status !== 'succeeded' && (
-        <Button
-          title={state?.job?.status === 'failed' ? 'Try generating again' : '✦ Generate answer'}
-          size="compact"
-          variant="secondary"
-          disabled={!loaded || !question.trim() || !consent.allowed}
-          loading={busy}
-          onPress={generate}
-        />
-      )}
-      {error && (
-        <Panel style={{ padding: 14, borderColor: colors.danger }}>
-          <Text style={[s.caption, { color: colors.danger }]}>{error}</Text>
-          {state && (
+    <>
+      <Button
+        fit
+        title={busy || pending ? 'Writing…' : succeeded ? 'Draft' : 'Suggest'}
+        label={
+          succeeded
+            ? 'Open the suggested answer'
+            : state?.job?.status === 'failed'
+              ? 'Try generating again'
+              : 'Generate answer'
+        }
+        icon="spark"
+        size="compact"
+        variant="secondary"
+        disabled={!loaded || (!state && !question.trim())}
+        loading={!open && !error && (busy || (pending && !!state?.job))}
+        onPress={ask}
+      />
+      <Sheet
+        open={open}
+        title={succeeded ? 'Suggested answer' : 'Your answer request'}
+        onClose={() => setOpen(false)}
+      >
+        {changedQuestion && <Text style={s.caption}>For: {state.sourceQuestion}</Text>}
+        {!!error && (
+          <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
+            {error}
+          </Text>
+        )}
+        {state?.job?.status === 'failed' && (
+          <Text style={[s.body, { color: colors.danger }]}>
+            {state.job.error?.message ?? 'The answer could not be generated. Try again.'}
+          </Text>
+        )}
+        {succeeded && (
+          <Text style={{ fontSize: 21, lineHeight: 29 }}>{state.job!.candidates[0]?.back}</Text>
+        )}
+        {succeeded && !answer && (
+          <Text style={s.caption}>
+            Your question changed. Restore it or generate a fresh answer.
+          </Text>
+        )}
+        <View style={{ gap: 10 }}>
+          {error && state ? (
             <Button
               title={state.answerAcceptance ? 'Retry using answer' : 'Retry answer request'}
-              size="compact"
-              variant="secondary"
+              icon="sync"
               disabled={busy}
               onPress={() => (state.answerAcceptance ? void useAnswer() : void run(state))}
             />
+          ) : (
+            pending &&
+            !busy &&
+            !state?.job && (
+              <Button
+                title="Continue answer request"
+                icon="spark"
+                onPress={() => void run(state!)}
+              />
+            )
           )}
-        </Panel>
-      )}
-      {pending && !error && (
-        <Panel tint style={{ padding: 14 }}>
-          <View style={s.row}>
-            {(busy || state?.job) && <ActivityIndicator color={colors.ink} />}
-            <Text style={s.label}>
-              {busy || state?.job ? 'Generating answer…' : 'Your answer request is saved'}
-            </Text>
-          </View>
-          {!busy && !state?.job && (
-            <Button
-              title="Continue answer request"
-              size="compact"
-              variant="secondary"
-              onPress={() => void run(state!)}
-            />
-          )}
-        </Panel>
-      )}
-      {state?.job?.status === 'failed' && (
-        <Text style={[s.caption, { color: colors.danger }]}>
-          {state.job.error?.message ?? 'The answer could not be generated. Try again.'}
-        </Text>
-      )}
-      {state?.job?.status === 'succeeded' && (
-        <Panel tint style={{ padding: 16 }}>
-          <Text style={s.label}>✦ Suggested answer</Text>
-          {changedQuestion && <Text style={s.caption}>For: {state.sourceQuestion}</Text>}
-          <Text style={[s.body, { color: colors.ink }]}>{state.job.candidates[0]?.back}</Text>
-          {answer ? (
+          {succeeded && answer && (
             <Button
               title="Use this answer"
-              size="compact"
+              icon="check"
               loading={busy}
               onPress={() => void useAnswer()}
             />
-          ) : (
-            <Text style={s.caption}>
-              Your question changed. Restore it or generate a fresh answer.
-            </Text>
           )}
-          <Button
-            title={changedQuestion ? 'Generate for updated question' : 'Try another answer'}
-            size="compact"
-            variant="ghost"
-            disabled={
-              !question.trim() || !consent.allowed || (!!state.answerAcceptance && !state.accepted)
-            }
-            loading={busy}
-            onPress={generate}
-          />
-        </Panel>
-      )}
-      {state && (
-        <View style={s.between}>
           {changedQuestion && (
             <Button
               title="Restore saved question"
-              size="compact"
-              variant="ghost"
+              variant="secondary"
               disabled={busy}
               onPress={() => onRestoreQuestion(state.sourceQuestion!)}
             />
           )}
-          <Button
-            title={pending ? 'Set request aside' : 'Dismiss suggestion'}
-            size="compact"
-            variant="ghost"
-            disabled={busy || (!!state.answerAcceptance && !state.accepted)}
-            onPress={() => void setAside()}
-          />
+          {succeeded && (
+            <Button
+              title={changedQuestion ? 'Generate for updated question' : 'Try another answer'}
+              icon="spark"
+              variant="secondary"
+              disabled={!question.trim() || !consent.allowed || receipt}
+              loading={busy}
+              onPress={generate}
+            />
+          )}
+          {state && (
+            <Button
+              title={pending ? 'Set request aside' : 'Dismiss suggestion'}
+              variant="ghost"
+              disabled={busy || receipt}
+              onPress={() => void setAside()}
+            />
+          )}
         </View>
-      )}
-    </View>
+        <GenerationTokenNotice refreshKey={state?.accepted ? 'accepted' : state?.job?.id} />
+        <Text style={s.caption}>AI can make mistakes. Check the answer before you save it.</Text>
+      </Sheet>
+      <AIConsentSheet
+        open={askingConsent}
+        consent={consent}
+        onClose={() => {
+          waiting.current = false;
+          setAskingConsent(false);
+        }}
+      />
+    </>
   );
 }

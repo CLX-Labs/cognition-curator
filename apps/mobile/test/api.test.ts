@@ -80,6 +80,14 @@ describe('rotating authentication and account race boundaries', () => {
       'X-Recollect-Deck-Images': '1',
     });
   });
+  it('sends the versioned sync routes the app depends on', async () => {
+    const client = new ApiClient();
+    client.session = session();
+    const fetcher = vi.fn(async () => json({ okay: true }));
+    vi.stubGlobal('fetch', fetcher);
+    await client.request('/v2/sync/pull?cursor=0&limit=100');
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
   it('turns a native hostname error into a retryable connection error without losing the session', async () => {
     const client = new ApiClient();
     const original = session();

@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Share } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { FriendInvite } from '@recollect/contracts';
 import { communityApi, otherParticipant, useCommunityResource } from '../src/community-api';
-import { CommunityFeedback, SharedDeckSummary } from '../src/deck-sharing';
-import { BrandPattern } from '../src/brand-patterns';
+import { SharedDeckRow } from '../src/deck-sharing';
 import Avatar from '../src/avatar';
-import { Back, Button, Empty, Field, Panel, Screen, Text, colors, s } from '../src/ui';
-import { BlockedPeople } from '../src/community-safety';
+import { ActionRow, FieldRow, FormScreen, LinkRow, Note, Section, StatusRows } from '../src/form';
+import { plural } from '../src/forecast';
 import { friendInviteMessage, invitationCode } from '../src/friend-invite';
 
 export default function FriendsScreen() {
@@ -57,157 +56,122 @@ export default function FriendsScreen() {
     community.data?.shares.filter((share) => share.recipient.id === community.ownerId) ?? [];
   const outbox =
     community.data?.shares.filter((share) => share.sender.id === community.ownerId) ?? [];
-  const openShare = (share: NonNullable<typeof community.data>['shares'][number]) =>
-    router.push({
-      pathname: '/friends/[id]',
-      params: { id: otherParticipant(share, community.ownerId!).id, shareId: share.id },
-    });
   return (
-    <Screen
+    <FormScreen
       title="Friends"
-      eyebrow="LEARN TOGETHER"
-      subtitle="Share what interests you. Understand how you each learn."
-      leading={<Back label="You" onPress={() => router.dismissTo('/profile')} />}
-      action={<BrandPattern variant="weave" width={56} height={56} />}
+      refresh={community.refresh}
+      right={[
+        {
+          label: 'More',
+          icon: 'more',
+          menu: [
+            {
+              items: [
+                {
+                  title: 'Blocked people',
+                  icon: 'close',
+                  onPress: () => router.push('/friends/blocked'),
+                },
+              ],
+            },
+          ],
+        },
+      ]}
     >
-      <Panel tint>
-        <Text style={s.sectionTitle}>A little company for your curiosity.</Text>
-        <Text style={s.body}>
-          Invite someone to exchange decks. Sharing a deck never shares your recall history unless
-          you choose to.
-        </Text>
-        <Button
+      <Section
+        footer={
+          savedInvite
+            ? 'Expires ' +
+              new Date(savedInvite.expiresAt).toLocaleDateString() +
+              '. Anyone with this code can connect with you once.'
+            : undefined
+        }
+      >
+        <ActionRow
           title="Invite a friend"
+          icon="share"
+          strong
           loading={community.busy === 'invite' || community.busy === 'send'}
           disabled={community.busy !== null}
           onPress={() => void invite()}
         />
         {!!savedInvite && (
           <>
-            <Text style={s.label}>Your one-use invite code</Text>
-            <Text selectable style={[s.body, { color: colors.ink }]}>
-              {savedInvite.code}
-            </Text>
-            <Text style={s.caption}>
-              Expires {new Date(savedInvite.expiresAt).toLocaleDateString()}. Anyone with this code
-              can connect with you once.
-            </Text>
-            <Button
+            <Note selectable>{savedInvite.code}</Note>
+            <ActionRow
               title="Share this invite again"
-              size="compact"
-              variant="secondary"
               disabled={community.busy !== null}
               onPress={() => void sendInvite(savedInvite)}
             />
           </>
         )}
-      </Panel>
-      <Panel>
-        <Field
-          label="Have an invite?"
-          placeholder="Paste an invite code or link"
+      </Section>
+      <Section
+        title="Have an invite?"
+        footer="Accepting connects you as friends. Recall history stays private until you enable it for a shared deck."
+      >
+        <FieldRow
+          label="Invite code or link"
           value={code}
           onChangeText={setCode}
           autoCapitalize="none"
           autoCorrect={false}
           editable={community.busy === null}
           maxLength={600}
-          hint="Accepting connects you as friends. Recall history stays private until you enable it for a shared deck."
         />
-        <Button
-          title="Accept friend invite"
-          variant="secondary"
-          size="compact"
-          loading={community.busy === 'accept'}
-          disabled={community.busy !== null || !invitationCode(code)}
-          onPress={() => void accept()}
-        />
-        {!!connected && connected.ownerId === community.ownerId && (
-          <Text accessibilityLiveRegion="polite" style={s.caption}>
-            {connected.name} is now in your friends.
-          </Text>
+        {!!invitationCode(code) && (
+          <ActionRow
+            title="Accept friend invite"
+            icon="check"
+            loading={community.busy === 'accept'}
+            disabled={community.busy !== null}
+            onPress={() => void accept()}
+          />
         )}
-      </Panel>
-      <CommunityFeedback
-        loading={community.loading}
+        {!!connected && connected.ownerId === community.ownerId && (
+          <Note>{connected.name + ' is now in your friends.'}</Note>
+        )}
+      </Section>
+      <StatusRows
+        loading={community.loading && !community.data}
         error={community.error}
         retry={() => void community.refresh()}
       />
-      {!!community.data && (
-        <>
-          <View style={s.between}>
-            <Text style={s.sectionTitle}>Your friends</Text>
-            <Text style={s.caption}>{community.data.friends.length}</Text>
-          </View>
-          {!community.data.friends.length && (
-            <Empty
-              title="Make your first connection"
-              detail="Invite a friend, then open any deck and choose Share this deck."
-            />
-          )}
-          {community.data.friends.map((friend) => (
-            <Pressable
-              key={friend.id}
-              accessibilityRole="button"
-              accessibilityLabel={'View ' + friend.name}
-              onPress={() => router.push({ pathname: '/friends/[id]', params: { id: friend.id } })}
-              style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
-            >
-              <Panel style={{ padding: 16 }}>
-                <View style={s.row}>
-                  <Avatar name={friend.name} photoDataUrl={friend.photoDataUrl} size={48} />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={s.label}>{friend.name}</Text>
-                    <Text style={s.caption}>
-                      {
-                        community.data!.shares.filter(
-                          (share) => otherParticipant(share, community.ownerId!).id === friend.id,
-                        ).length
-                      }{' '}
-                      shared decks
-                    </Text>
-                  </View>
-                  <Text style={{ color: colors.accent, fontSize: 24 }}>›</Text>
-                </View>
-              </Panel>
-            </Pressable>
-          ))}
-          {!!inbox.length && (
-            <>
-              <Text style={s.sectionTitle}>Shared with you</Text>
-              {inbox.map((share) => (
-                <SharedDeckSummary
-                  key={share.id}
-                  share={share}
-                  ownerId={community.ownerId!}
-                  onPress={() => openShare(share)}
-                />
-              ))}
-            </>
-          )}
-          {!!outbox.length && (
-            <>
-              <Text style={s.sectionTitle}>Shared by you</Text>
-              {outbox.map((share) => (
-                <SharedDeckSummary
-                  key={share.id}
-                  share={share}
-                  ownerId={community.ownerId!}
-                  onPress={() => openShare(share)}
-                />
-              ))}
-            </>
-          )}
-          <Button
-            title="Refresh friends and shared decks"
-            variant="ghost"
-            size="compact"
-            disabled={community.busy !== null || community.loading}
-            onPress={() => void community.refresh()}
-          />
-        </>
+      {!!community.data?.friends.length && (
+        <Section title="Your friends">
+          {community.data.friends.map((friend) => {
+            const decks = community.data!.shares.filter(
+              (share) => otherParticipant(share, community.ownerId!).id === friend.id,
+            ).length;
+            return (
+              <LinkRow
+                key={friend.id}
+                title={friend.name}
+                label={'View ' + friend.name + ', ' + plural(decks, 'shared deck')}
+                value={decks ? String(decks) : undefined}
+                media={<Avatar name={friend.name} photoDataUrl={friend.photoDataUrl} size={40} />}
+                onPress={() =>
+                  router.push({ pathname: '/friends/[id]', params: { id: friend.id } })
+                }
+              />
+            );
+          })}
+        </Section>
       )}
-      <BlockedPeople />
-    </Screen>
+      {!!inbox.length && (
+        <Section title="Shared with you">
+          {inbox.map((share) => (
+            <SharedDeckRow key={share.id} share={share} ownerId={community.ownerId!} />
+          ))}
+        </Section>
+      )}
+      {!!outbox.length && (
+        <Section title="Shared by you">
+          {outbox.map((share) => (
+            <SharedDeckRow key={share.id} share={share} ownerId={community.ownerId!} />
+          ))}
+        </Section>
+      )}
+    </FormScreen>
   );
 }

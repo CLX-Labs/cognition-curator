@@ -81,7 +81,7 @@ stamped as `r<workflow run>.<attempt>-<short commit>`, for example `r14.1-80ce21
 Retrying a failed release produces `r14.2-80ce215` with the same semantic version;
 completed deliveries are skipped.
 The label appears in the GitHub run summary, EAS build/update messages, TestFlight
-release notes, Home, the sign-in screen, and **You → App version**. A failed run
+release notes, **Privacy & help** on the sign-in screen, and **You → App version**. A failed run
 does not make its label available on your phone; check the release job's result.
 
 The App version panel shows the app version, the installed binary's build number,

@@ -9,28 +9,23 @@ const rig = vi.hoisted(() => ({
   choose: vi.fn(),
   save: vi.fn(),
   replace: vi.fn(),
+  back: vi.fn(),
   error: vi.fn(),
 }));
-vi.mock('react-native', () => ({
-  View: ({ children, ...props }: any) => React.createElement('view', props, children),
-  Pressable: ({ children, ...props }: any) => React.createElement('pressable', props, children),
-}));
-vi.mock('expo-router', () => ({ router: { replace: rig.replace } }));
+vi.mock('expo-router', () => ({ router: { replace: rig.replace, back: rig.back } }));
 vi.mock('../src/store', () => ({
   useStore: () => ({ repository: rig.repo, mutate: async (work: any) => work(rig.repo) }),
 }));
 vi.mock('../src/deck-photo', () => ({ chooseDeckPhoto: rig.choose }));
-vi.mock('../src/brand-patterns', () => ({
-  DeckArtwork: (props: object) => React.createElement('deck-art', props),
+vi.mock('../src/marketplace-ui', () => ({
+  FormCover: (props: object) => React.createElement('deck-art', props),
 }));
-vi.mock('../src/ui', () => ({
-  Button: (props: object) => React.createElement('button', props),
-  Field: (props: object) => React.createElement('field', props),
-  Text: ({ children, ...props }: any) => React.createElement('text', props, children),
-  colors: {},
-  s: {},
-  reportError: rig.error,
+vi.mock('../src/review-settings-ui', () => ({ DeckCategoryPicker: () => null }));
+vi.mock('../src/cover-editor', () => ({
+  CoverEditor: (props: object) => React.createElement('cover-editor', props),
 }));
+vi.mock('../src/form', async () => (await import('./native-doubles')).form);
+vi.mock('../src/ui', () => ({ reportError: rig.error }));
 import DeckForm from '../src/deck-form';
 const photo = 'data:image/jpeg;base64,/9j/2Q==';
 let renderer: ReactTestRenderer | null = null;
@@ -64,18 +59,15 @@ afterEach(async () => {
   renderer = null;
   vi.unstubAllGlobals();
 });
-it('shows cover controls before appearance details and saves the picked image with ordinary deck edits', async () => {
+it('saves the picked image with ordinary deck edits', async () => {
   const baseline = deck();
   await act(async () => {
     renderer = create(React.createElement(DeckForm, { deck: baseline }));
   });
-  expect(renderer!.root.findAllByType('field').map((field) => field.props.label)).toEqual([
-    'Deck name',
-  ]);
   await act(async () => {
     button('Choose image').props.onPress();
   });
-  expect(renderer!.root.findByType('deck-art').props.imageDataUrl).toBe(photo);
+  expect(renderer!.root.findByType('deck-art').props.deck.imageDataUrl).toBe(photo);
   await act(async () => {
     button('Save changes').props.onPress();
   });
@@ -83,6 +75,7 @@ it('shows cover controls before appearance details and saves the picked image wi
     expect.objectContaining({ id: baseline.id, imageDataUrl: photo }),
     baseline,
   );
+  expect(rig.back).toHaveBeenCalledOnce();
 });
 it('cancelling a replacement keeps the cover; using default explicitly saves null', async () => {
   const baseline = { ...deck(), imageDataUrl: photo };
@@ -93,11 +86,11 @@ it('cancelling a replacement keeps the cover; using default explicitly saves nul
   await act(async () => {
     button('Change image').props.onPress();
   });
-  expect(renderer!.root.findByType('deck-art').props.imageDataUrl).toBe(photo);
+  expect(renderer!.root.findByType('deck-art').props.deck.imageDataUrl).toBe(photo);
   await act(async () => {
-    button('Use default artwork').props.onPress();
+    button('Use drawing').props.onPress();
   });
-  expect(renderer!.root.findByType('deck-art').props.imageDataUrl).toBeNull();
+  expect(renderer!.root.findByType('deck-art').props.deck.imageDataUrl).toBeNull();
   await act(async () => {
     button('Save changes').props.onPress();
   });
@@ -156,7 +149,7 @@ it('does not apply or save a photo selected for a previous signed-in account', a
   await act(async () => {
     finish(photo);
   });
-  expect(renderer!.root.findByType('deck-art').props.imageDataUrl).toBeUndefined();
+  expect(renderer!.root.findByType('deck-art').props.deck.imageDataUrl).toBeUndefined();
   await act(async () => {
     button('Save changes').props.onPress();
   });

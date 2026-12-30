@@ -67,10 +67,17 @@ const widgetInfo = plist.parse(
   fs.readFileSync(path.join(ios, 'CognitionCuratorWidget/Info.plist'), 'utf8'),
 );
 assert.equal(widgetInfo.NSExtension.NSExtensionPointIdentifier, 'com.apple.widgetkit-extension');
+for (const font of widgetInfo.UIAppFonts) {
+  assert(
+    fs.existsSync(path.join(ios, 'CognitionCuratorWidget', font)),
+    `Missing widget font: ${font}`,
+  );
+}
 const projectText = fs.readFileSync(projectFile, 'utf8');
 for (const source of [
   'CognitionCuratorWidget.swift in Sources',
   'WidgetSnapshot.swift in Sources',
+  'Shelf in Resources',
 ]) {
   assert(projectText.includes(source), `Missing extension source or embedding: ${source}`);
 }

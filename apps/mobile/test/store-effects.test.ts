@@ -21,7 +21,8 @@ const rig = vi.hoisted(() => ({
   deletion: null as AccountDeletionRecovery | null,
   finishDeletion: vi.fn(async () => {}),
 }));
-vi.mock('react-native', () => ({
+vi.mock('react-native', async () => ({
+  ...(await import('./native-doubles')).appearance,
   AppState: {
     get currentState() {
       return rig.appState;
@@ -34,10 +35,10 @@ vi.mock('react-native', () => ({
   View: ({ children }: { children: React.ReactNode }) => React.createElement('view', {}, children),
   Text: ({ children }: { children: React.ReactNode }) => React.createElement('text', {}, children),
   ActivityIndicator: () => null,
-  Platform: { OS: 'ios' },
 }));
 vi.mock('expo-font', () => ({ useFonts: () => [rig.fontsLoaded, rig.fontError] }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'device-id' }));
+vi.mock('../src/appearance', () => ({ restoreAppearance: () => undefined }));
 vi.mock('../src/database', () => ({ openDatabase: async () => ({}) }));
 vi.mock('../src/api', () => ({
   api: {
@@ -121,12 +122,15 @@ vi.mock('../src/repository', async (importOriginal) => {
 vi.mock('expo-router', () => {
   const Stack = () => React.createElement(Editor);
   Stack.Screen = () => null;
-  return { Stack };
+  const ThemeProvider = ({ children }: { children: React.ReactNode }) => children;
+  return { Stack, ThemeProvider, DarkTheme: {}, DefaultTheme: {} };
 });
 vi.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 vi.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock('../src/use-reduced-motion', () => ({ useReducedMotion: () => true }));
+vi.mock('../src/launch-screen', () => ({ default: () => React.createElement('launch') }));
 vi.mock('../src/login', () => ({ default: () => React.createElement('signed-out') }));
 vi.mock('../src/ui', () => ({
   colors: {},

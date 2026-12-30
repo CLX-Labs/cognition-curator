@@ -3,8 +3,9 @@ import { router } from 'expo-router';
 import { useStore } from '../../src/store';
 import { useCommunityResource } from '../../src/community-api';
 import { marketplaceApi } from '../../src/marketplace-api';
-import { MarketplaceFeedback, MarketplaceUsageConsent } from '../../src/marketplace-ui';
-import { Back, Button, Empty, Panel, Screen, Text, s } from '../../src/ui';
+import { MarketplaceUsageConsent } from '../../src/marketplace-ui';
+import { DeckCover } from '../../src/deck-cover';
+import { FormScreen, LinkRow, Section, StatusRows, ValueRow } from '../../src/form';
 
 export default function MarketplaceDownloads() {
   const { data } = useStore();
@@ -16,17 +17,8 @@ export default function MarketplaceDownloads() {
     if (changed) await result.refresh();
   }
   return (
-    <Screen
-      title="Your downloads"
-      eyebrow="MARKETPLACE / YOUR CHOICES"
-      leading={<Back label="Marketplace" onPress={() => router.dismissTo('/marketplace')} />}
-      subtitle="Your learning, your choice to share."
-    >
-      <Text style={s.body}>
-        Manage aggregate practice contribution here, even if a publication is removed or you delete
-        your local copy. Contribution starts off for every download.
-      </Text>
-      <MarketplaceFeedback
+    <FormScreen title="Downloads" refresh={result.refresh}>
+      <StatusRows
         loading={result.loading}
         error={result.error}
         retry={() => void result.refresh()}
@@ -34,34 +26,32 @@ export default function MarketplaceDownloads() {
       {result.data?.downloads.map((copy) => {
         const deck = data.decks.find((item) => item.id === copy.deckId);
         return (
-          <Panel key={copy.listingId}>
-            <Text style={s.sectionTitle}>{deck?.name ?? 'Previously downloaded deck'}</Text>
-            <Text style={s.caption}>
-              Added version {copy.version}
-              {!deck ? ' · Copy not on this device' : ''}
-            </Text>
+          <React.Fragment key={copy.listingId}>
+            <Section>
+              {deck ? (
+                <LinkRow
+                  title={deck.name}
+                  value={'v' + copy.version}
+                  media={<DeckCover deck={deck} width={36} />}
+                  label={'Open your copy of ' + deck.name}
+                  onPress={() => router.push({ pathname: '/decks/[id]', params: { id: deck.id } })}
+                />
+              ) : (
+                <ValueRow title="Previously downloaded deck" value="Not on this device" />
+              )}
+            </Section>
             <MarketplaceUsageConsent
               enabled={copy.contributeUsage}
               disabled={!!result.busy}
               onChange={(enabled) => void contribution(copy.listingId, enabled)}
             />
-            {deck && (
-              <Button
-                title="Open your copy"
-                size="compact"
-                variant="secondary"
-                onPress={() => router.push({ pathname: '/decks/[id]', params: { id: deck.id } })}
-              />
-            )}
-          </Panel>
+          </React.Fragment>
         );
       })}
-      {result.data?.downloads.length === 0 && (
-        <Empty
-          title="A collection waiting to happen."
-          detail="Explore the marketplace and add a deck to your library."
-        />
-      )}
-    </Screen>
+      <Section
+        title={result.data?.downloads.length === 0 ? 'No downloads yet' : undefined}
+        footer="Manage aggregate practice contribution here, even if a publication is removed or you delete your local copy. Contribution starts off for every download."
+      />
+    </FormScreen>
   );
 }

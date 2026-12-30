@@ -1,329 +1,274 @@
-import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { scheduledReviewEnabled, type Card } from '@recollect/contracts';
+import { coverFor } from '../../src/covers';
+import { useDeckActions } from '../../src/deck-actions';
+import { CoverArt, useDeckPhoto } from '../../src/deck-cover';
+import { dueDayLabel, nextDueByDeck, plural } from '../../src/forecast';
+import { Icon } from '../../src/icon';
+import { Land } from '../../src/motion';
+import { activeDeck, dueCards } from '../../src/repository';
 import { useStore } from '../../src/store';
-import { activeDeck, deckContent, dueCards } from '../../src/repository';
-import DeckForm from '../../src/deck-form';
-import { DeckArtwork } from '../../src/brand-patterns';
-import DeckSharing from '../../src/deck-sharing';
-import DeckMarketplace from '../../src/deck-marketplace';
-import { DeckCategoryPicker } from '../../src/review-settings-ui';
-import { scheduledReviewEnabled } from '@recollect/contracts';
-import {
-  Back,
-  Button,
-  Empty,
-  Field,
-  Panel,
-  Screen,
-  colors,
-  reportError,
-  s,
-  Text,
-} from '../../src/ui';
+import { Button, Empty, Screen, Text } from '../../src/ui';
+import { useSharedStyles } from '../../src/shared-styles';
+import { createStyles, useColors } from '../../src/theme';
+
+const PAGE = 40;
+
+/** How far off a card's next review is, in as few characters as possible. */
+function distance(card: Card, due: boolean) {
+  if (card.schedule.phase === 'new') return 'new';
+  if (due) return 'now';
+  const days = Math.max(1, Math.round((Date.parse(card.schedule.dueAt) - Date.now()) / 86_400_000));
+  return days < 14
+    ? days + 'd'
+    : days < 70
+      ? Math.round(days / 7) + 'w'
+      : Math.round(days / 30) + 'mo';
+}
 
 export default function DeckDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, mutate } = useStore();
-  const [editing, setEditing] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { id, arrived } = useLocalSearchParams<{ id: string; arrived?: string }>();
+  return <DeckPage key={id} id={id} arrived={arrived === 'true'} />;
+}
+
+function DeckPage({ id, arrived }: { id: string; arrived: boolean }) {
+  const colors = useColors();
+  const s = useSharedStyles();
+  const styles = useStyles();
+  const { data } = useStore();
+  const actions = useDeckActions();
   const [search, setSearch] = useState('');
-  const [visibleCount, setVisibleCount] = useState(20);
-  useEffect(() => {
-    setVisibleCount(20);
-    setSearch('');
-    setSettingsOpen(false);
-    setEditing(false);
-  }, [id]);
-  function searchCards(value: string) {
-    setSearch(value);
-    setVisibleCount(20);
-  }
+  const [visible, setVisible] = useState(PAGE);
   const deck = data.decks.find((item) => item.id === id);
+  const { photo, onError } = useDeckPhoto(deck?.imageDataUrl);
   if (!deck)
     return (
-      <Screen leading={<Back label="Decks" onPress={() => router.dismissTo('/decks')} />}>
+      <Screen>
         <Empty
           title="This deck is unavailable"
           detail="It may have been removed on another device."
+          art={<Icon name="library" size={56} color={colors.bar} />}
         />
       </Screen>
     );
   const cards = data.cards.filter((card) => card.deckId === deck.id);
-  const due = dueCards(data).filter((card) => card.deckId === deck.id);
+  const due = new Set(
+    dueCards(data)
+      .filter((card) => card.deckId === deck.id)
+      .map((card) => card.id),
+  );
   const query = search.trim().toLocaleLowerCase();
   const filtered = cards.filter((card) =>
     [card.front, card.back, ...card.tags].some((value) =>
       value.toLocaleLowerCase().includes(query),
     ),
   );
+  const cover = coverFor(deck);
+  const { palette } = cover;
+  const scheduled = activeDeck(deck) && scheduledReviewEnabled(data.reviewSettings, deck.id);
+  const next = nextDueByDeck(data).get(deck.id);
   const add = () =>
     router.push({ pathname: '/cards/[id]', params: { id: 'new', deckId: deck.id } });
-  const generate = () =>
+  const suggest = () =>
     router.dismissTo({ pathname: '/generate', params: { deckId: deck.id, fromDeck: 'true' } });
-  function deleteDeck() {
-    const displayed = deck;
-    if (!displayed) return;
-    Alert.alert(
-      'Delete ' + displayed.name + '?',
-      'The deck and its cards will be removed from your library and synchronized to your account. Any published marketplace snapshot stays published until you unpublish it in Marketplace → My publications. Other people’s downloaded copies stay in their libraries.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete deck',
-          style: 'destructive',
-          onPress: () => {
-            void mutate((repo) => repo.remove('deck', displayed.id, displayed))
-              .then(() => router.dismissTo('/decks'))
-              .catch(reportError);
-          },
-        },
-      ],
-    );
-  }
   return (
     <Screen
-      title={deck.name}
-      eyebrow="DECK"
-      leading={
-        <View style={s.between}>
-          <Back label="Decks" onPress={() => router.dismissTo('/decks')} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: settingsOpen }}
-            accessibilityLabel="Deck settings"
-            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
-            onPress={() => {
-              setSettingsOpen((open) => !open);
-              setEditing(false);
-            }}
-          >
-            <Text style={{ color: colors.muted, fontSize: 13, fontWeight: '600' }}>
-              Settings {settingsOpen ? '⌃' : '⌄'}
-            </Text>
-          </Pressable>
-        </View>
-      }
-      action={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Change deck image"
-          style={{ minWidth: 56, minHeight: 56 }}
-          onPress={() => {
-            setSettingsOpen(true);
-            setEditing(true);
-          }}
-        >
-          <DeckArtwork
-            id={deck.id}
-            color={deck.color}
-            icon={deck.icon}
-            imageDataUrl={deck.imageDataUrl}
-            size={56}
-          />
-        </Pressable>
-      }
-      subtitle={
-        cards.length +
-        ' cards · ' +
-        (activeDeck(deck) && scheduledReviewEnabled(data.reviewSettings, deck.id)
-          ? due.length + ' due'
-          : 'Reviews paused')
-      }
-      footer={
-        <View style={s.row}>
-          <View style={{ flex: 1 }}>
-            <Button title="+ Add card" size="compact" onPress={add} />
+      name={deck.name}
+      cover={palette}
+      search={cards.length > 6 ? { placeholder: 'Cards', onChange: setSearch } : undefined}
+      right={[
+        {
+          label: 'Add cards',
+          icon: 'plus',
+          menu: [
+            {
+              items: [
+                { title: 'Write a card', icon: 'pencil', onPress: add },
+                { title: 'Suggest cards', icon: 'spark', onPress: suggest },
+              ],
+            },
+          ],
+        },
+        {
+          label: 'Deck options',
+          icon: 'more',
+          menu: actions.menu(deck, { onDeleted: () => router.dismissTo('/decks') }),
+        },
+      ]}
+      art={
+        <View style={{ gap: 12 }}>
+          <Text accessibilityRole="header" style={[s.poster, { color: palette.text }]}>
+            {deck.name}
+          </Text>
+          <View style={styles.facts}>
+            <View style={styles.numbers}>
+              {scheduled && due.size > 0 && (
+                <Fact value={due.size} label="due" color={palette.text} />
+              )}
+              <Fact
+                value={cards.length}
+                label={cards.length === 1 ? 'card' : 'cards'}
+                color={palette.text}
+              />
+            </View>
+            {/* A deck that was just made or downloaded sets its drawing down once. */}
+            <Land play={arrived}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Change cover"
+                onPress={() => router.push({ pathname: '/decks/edit', params: { id: deck.id } })}
+                style={({ pressed }) => pressed && s.pressed}
+              >
+                {photo ? (
+                  <Image
+                    source={{ uri: photo }}
+                    accessible={false}
+                    onError={onError}
+                    style={{ width: 150, height: 100, borderRadius: 10 }}
+                  />
+                ) : (
+                  <CoverArt cover={cover} width={160} />
+                )}
+              </Pressable>
+            </Land>
           </View>
-          <View style={{ flex: 1 }}>
-            <Button title="Generate cards" size="compact" variant="secondary" onPress={generate} />
-          </View>
+          {(!scheduled || (!due.size && next) || deck.version === 0) && (
+            <View style={[s.row, { gap: 6 }]}>
+              <Icon
+                name={!scheduled ? 'pause' : deck.version === 0 ? 'offline' : 'again'}
+                size={15}
+                color={palette.text}
+              />
+              <Text style={{ fontSize: 15, fontWeight: '600', color: palette.text }}>
+                {!scheduled
+                  ? 'Reviews paused'
+                  : !due.size && next
+                    ? dueDayLabel(next)
+                    : 'Saved on this device'}
+              </Text>
+            </View>
+          )}
         </View>
       }
     >
-      <DeckCategoryPicker key={deck.id} deckId={deck.id} />
-      {settingsOpen && (
-        <Panel style={{ padding: 18 }}>
-          {editing ? (
-            <>
-              <DeckForm deck={deck} complete={() => setEditing(false)} />
-              <Button
-                title="Cancel editing"
-                variant="ghost"
-                size="compact"
-                onPress={() => setEditing(false)}
-              />
-            </>
-          ) : (
-            <>
-              <Button
-                title="Edit deck details"
-                variant="secondary"
-                size="compact"
-                onPress={() => setEditing(true)}
-              />
-              <Text style={s.caption}>
-                {activeDeck(deck)
-                  ? 'Included in your daily review queue.'
-                  : 'Daily reviews are paused. You can still practice.'}
-              </Text>
-              <Button
-                title={activeDeck(deck) ? 'Pause daily reviews' : 'Resume daily reviews'}
-                variant="secondary"
-                size="compact"
-                onPress={() =>
-                  void mutate((repo) =>
-                    repo.saveDeck(
-                      {
-                        ...deckContent(deck),
-                        isSilenced: activeDeck(deck),
-                        silencedUntil: null,
-                      },
-                      deck,
-                    ),
-                  ).catch(reportError)
-                }
-              />
-              <Button title="Delete deck" variant="danger" size="compact" onPress={deleteDeck} />
-            </>
-          )}
-        </Panel>
-      )}
-      {!!deck.description && (
-        <Text numberOfLines={2} style={[s.body, { fontSize: 14, lineHeight: 20 }]}>
-          {deck.description}
-        </Text>
-      )}
       {cards.length > 0 && (
-        <>
-          <View style={s.row}>
-            {due.length > 0 && (
-              <View style={{ flex: 1 }}>
-                <Button
-                  title={'Review ' + due.length + ' due'}
-                  variant="secondary"
-                  size="compact"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/review',
-                      params: { deckId: deck.id, practice: 'false' },
-                    })
-                  }
-                />
-              </View>
-            )}
-            <View style={{ flex: 1 }}>
-              <Button
-                title="Practice all cards"
-                variant="secondary"
-                size="compact"
-                onPress={() =>
-                  router.push({
-                    pathname: '/review',
-                    params: { deckId: deck.id, practice: 'true' },
-                  })
-                }
-              />
-            </View>
-          </View>
-          <Text style={s.caption}>Practice includes cards that are not due yet.</Text>
-        </>
-      )}
-      <DeckSharing key={deck.id} deckId={deck.id} />
-      <DeckMarketplace key={'marketplace:' + deck.id} deckId={deck.id} />
-      <Button
-        title="Deck insights →"
-        variant="ghost"
-        size="compact"
-        onPress={() => router.push({ pathname: '/insights', params: { deckId: deck.id } })}
-      />
-      {cards.length > 0 && (
-        <Field
-          label="Search cards"
-          labelAction={
-            <Text style={s.caption}>
-              {query ? filtered.length + ' of ' : ''}
-              {cards.length} cards
-            </Text>
-          }
-          placeholder="Question, answer or tag"
-          value={search}
-          onChangeText={searchCards}
-          autoCorrect={false}
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-        />
-      )}
-      <View style={{ gap: 10 }}>
-        {filtered.slice(0, visibleCount).map((card) => (
-          <Pressable
-            key={card.id}
-            accessibilityRole="button"
-            accessibilityLabel={'Edit card: ' + card.front}
-            onPress={() => router.push({ pathname: '/cards/[id]', params: { id: card.id } })}
-            style={({ pressed }) => ({ opacity: pressed ? 0.76 : 1 })}
-          >
-            <Panel style={{ padding: 18, gap: 9 }}>
-              <View style={[s.between, { alignItems: 'flex-start' }]}>
-                <Text
-                  numberOfLines={3}
-                  style={{
-                    flex: 1,
-                    fontSize: 20,
-                    lineHeight: 27,
-                    fontWeight: '700',
-                    color: colors.ink,
-                  }}
-                >
-                  {card.front}
-                </Text>
-                <Text style={{ fontSize: 22, color: colors.muted }}>›</Text>
-              </View>
-              <Text numberOfLines={2} style={s.body}>
-                {card.back}
-              </Text>
-              <Text style={s.caption}>
-                {card.schedule.phase === 'new'
-                  ? 'New card'
-                  : 'Next review ' + new Date(card.schedule.dueAt).toLocaleDateString()}
-                {card.aiGenerated ? ' · AI assisted' : ''}
-              </Text>
-            </Panel>
-          </Pressable>
-        ))}
-      </View>
-      {filtered.length > 20 && (
         <View style={{ gap: 10 }}>
-          <Text style={s.caption}>
-            Showing {Math.min(visibleCount, filtered.length)} of {filtered.length} cards
-          </Text>
-          {visibleCount < filtered.length && (
+          {due.size > 0 && (
             <Button
-              title="Show more cards"
-              variant="secondary"
-              size="compact"
-              onPress={() => setVisibleCount((count) => count + 20)}
+              title={'Review ' + due.size}
+              label={'Review ' + due.size + ' due'}
+              icon="play"
+              onPress={() => actions.study(deck, false)}
             />
           )}
+          <Button
+            title="Practice all cards"
+            icon="today"
+            variant={due.size ? 'secondary' : 'primary'}
+            onPress={() => actions.study(deck, true)}
+          />
         </View>
       )}
-      {!filtered.length && (
-        <Empty
-          title={query ? 'No cards found' : 'Add your first card'}
-          detail={
-            query
-              ? 'Try a different question, answer or tag.'
-              : 'Start with a question you want to remember, or generate suggestions for this deck.'
-          }
-          action={
-            query ? (
-              <Button title="Clear search" variant="secondary" onPress={() => searchCards('')} />
-            ) : (
-              <Button title="Generate suggestions" variant="secondary" onPress={generate} />
-            )
-          }
+      {!!deck.description && <Description text={deck.description} />}
+      {!!filtered.length && (
+        <View>
+          {filtered.slice(0, visible).map((card) => {
+            const when = distance(card, due.has(card.id));
+            const waiting = when === 'now';
+            return (
+              <Pressable
+                key={card.id}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  'Edit card: ' +
+                  card.front +
+                  ', ' +
+                  (waiting
+                    ? 'due now'
+                    : when === 'new'
+                      ? 'new'
+                      : 'next review ' + new Date(card.schedule.dueAt).toLocaleDateString()) +
+                  (card.aiGenerated ? ', AI assisted' : '')
+                }
+                onPress={() => router.push({ pathname: '/cards/[id]', params: { id: card.id } })}
+                style={({ pressed }) => [s.listRow, pressed && s.pressed]}
+              >
+                <Text numberOfLines={1} style={[s.label, { flex: 1 }]}>
+                  {card.front}
+                </Text>
+                {card.aiGenerated && <Icon name="spark" size={13} color={colors.faint} />}
+                <View style={[styles.when, waiting && { backgroundColor: palette.ground }]}>
+                  <Text style={[styles.whenText, waiting && { color: palette.text }]}>{when}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {visible < filtered.length && (
+        <Button
+          title={filtered.length - visible + ' more'}
+          label={'Show more of ' + plural(filtered.length, 'card')}
+          variant="secondary"
+          onPress={() => setVisible((count) => count + PAGE)}
         />
       )}
+      {!filtered.length &&
+        (query ? (
+          <Empty title="No cards found" />
+        ) : (
+          <Empty
+            title="Add your first card"
+            action={
+              <View style={{ gap: 10 }}>
+                <Button title="Suggest cards" icon="spark" onPress={suggest} />
+                <Button title="Write a card" icon="pencil" variant="secondary" onPress={add} />
+              </View>
+            }
+          />
+        ))}
     </Screen>
   );
 }
+
+function Fact({ value, label, color }: { value: number; label: string; color: string }) {
+  const s = useSharedStyles();
+  return (
+    <View accessible accessibilityLabel={value + ' ' + label}>
+      <Text allowFontScaling={false} style={[s.metric, { color }]}>
+        {value}
+      </Text>
+      <Text style={{ fontSize: 15, lineHeight: 19, fontWeight: '600', color }}>{label}</Text>
+    </View>
+  );
+}
+
+function Description({ text }: { text: string }) {
+  const s = useSharedStyles();
+  const [open, setOpen] = useState(false);
+  return (
+    <Text
+      numberOfLines={open ? undefined : 2}
+      style={s.body}
+      onPress={() => setOpen((value) => !value)}
+    >
+      {text}
+    </Text>
+  );
+}
+
+const useStyles = createStyles((colors) => ({
+  facts: { flexDirection: 'row', alignItems: 'flex-end', gap: 16 },
+  numbers: { flex: 1, flexDirection: 'row', gap: 22 },
+  when: {
+    minWidth: 40,
+    alignItems: 'center',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  whenText: { fontSize: 13, lineHeight: 17, fontWeight: '700', color: colors.muted },
+}));

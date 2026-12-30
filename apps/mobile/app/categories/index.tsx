@@ -1,12 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../../src/store';
 import { categorySummary } from '../../src/category-model';
-import { CategoryReviewRows } from '../../src/review-settings-ui';
-import { Back, Button, Field, Panel, Screen, Text, colors, reportError, s } from '../../src/ui';
-import { BrandPattern } from '../../src/brand-patterns';
+import { ActionRow, FieldRow, FormScreen, LinkRow, Section } from '../../src/form';
+import { reportError } from '../../src/ui';
+import { plural } from '../../src/forecast';
 import { useActionScope } from '../../src/use-action-scope';
+
+/** Required by the category record; the interface does not display it. */
+const CATEGORY_COLOR = '#DDD9E8';
 
 export default function Categories() {
   const { repository, data, mutate } = useStore();
@@ -28,7 +30,7 @@ export default function Categories() {
         return repo.saveCategory({
           id,
           name: name.trim(),
-          color: colors.lilac,
+          color: CATEGORY_COLOR,
           reviewEnabled: true,
           cadence: null,
         });
@@ -45,59 +47,76 @@ export default function Categories() {
       }
     }
   }
+  const paused = data.reviewSettings?.reviewEnabled === false;
   return (
-    <Screen
-      title="Room for everything."
-      eyebrow="YOUR CATEGORIES"
-      leading={<Back label="Decks" />}
-      subtitle="Group your decks. Set the pace for each part of your curiosity."
-      action={<BrandPattern variant="weave" width={64} height={64} />}
-    >
-      <Panel tint>
-        <Text style={s.sectionTitle}>One library. Your rhythm.</Text>
-        <Text style={s.body}>
-          Set review rules for everything, then let each category follow along or find its own pace.
-        </Text>
-        <Button
-          title="Global review rules →"
-          variant="secondary"
+    <FormScreen title="Categories">
+      {!!data.reviewSettings?.categories.length && (
+        <Section>
+          {data.reviewSettings.categories.map((category) => {
+            const summary = categorySummary(data, category.id);
+            const off = paused || !category.reviewEnabled;
+            return (
+              <LinkRow
+                key={category.id}
+                title={category.name}
+                icon="library"
+                value={
+                  off
+                    ? 'Paused'
+                    : summary.due.length
+                      ? summary.due.length + ' due'
+                      : String(summary.decks.length)
+                }
+                label={
+                  'Open ' +
+                  category.name +
+                  ', ' +
+                  plural(summary.decks.length, 'deck') +
+                  (off ? ', paused' : ', ' + summary.due.length + ' due')
+                }
+                onPress={() =>
+                  router.push({ pathname: '/categories/[id]', params: { id: category.id } })
+                }
+              />
+            );
+          })}
+        </Section>
+      )}
+      <Section>
+        <LinkRow
+          title="Uncategorized"
+          icon="library"
+          value={String(uncategorized.decks.length)}
+          label={'View uncategorized decks, ' + plural(uncategorized.decks.length, 'deck')}
+          onPress={() =>
+            router.push({ pathname: '/categories/[id]', params: { id: 'uncategorized' } })
+          }
+        />
+        <LinkRow
+          title="Review rules"
+          icon="sliders"
+          value={paused ? 'Paused' : undefined}
           onPress={() => router.push('/review-settings')}
         />
-      </Panel>
-      <CategoryReviewRows />
-      <Panel>
-        <Text style={s.sectionTitle}>New category</Text>
-        <Field
+      </Section>
+      <Section title="New category">
+        <FieldRow
           label="Category name"
           placeholder="Jeopardy trivia"
           maxLength={100}
           value={name}
           onChangeText={setName}
           editable={!busy}
+          onSubmitEditing={() => void create()}
         />
-        <Button
+        <ActionRow
           title="Create category"
+          icon="plus"
           disabled={!name.trim() || busy}
           loading={busy}
           onPress={() => void create()}
         />
-      </Panel>
-      <Panel>
-        <View style={s.between}>
-          <Text style={[s.sectionTitle, { flex: 1 }]}>Uncategorized</Text>
-          <Text style={s.label}>{uncategorized.decks.length} decks</Text>
-        </View>
-        <Text style={s.body}>
-          These decks follow your global review rules. Add them to a category whenever you’re ready.
-        </Text>
-        <Button
-          title="View uncategorized decks →"
-          variant="ghost"
-          onPress={() =>
-            router.push({ pathname: '/categories/[id]', params: { id: 'uncategorized' } })
-          }
-        />
-      </Panel>
-    </Screen>
+      </Section>
+    </FormScreen>
   );
 }

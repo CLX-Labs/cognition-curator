@@ -1,8 +1,13 @@
 # Brand fonts
 
-These fonts are bundled so the app's typography works offline and can be delivered as an Expo update.
+Archivo is bundled so the app's covers and titles work offline and can be delivered as an Expo update. Copyright and the SIL Open Font License are in `Archivo-LICENSE.txt`.
 
-- Manrope Regular, SemiBold, Bold, and ExtraBold: static TrueType files from the official [Expo Google Fonts Manrope package](https://github.com/expo/google-fonts/tree/master/font-packages/manrope). Copyright and SIL Open Font License are in `Manrope-LICENSE.txt`.
-- Instrument Serif Italic: TrueType file from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/instrumentserif). Copyright and SIL Open Font License are in `InstrumentSerif-LICENSE.txt`.
+Each file is a static instance of the official variable font, [`Archivo[wdth,wght].ttf`](https://github.com/google/fonts/tree/main/ofl/archivo) from Google Fonts, cut with fontTools (`fontTools.varLib.instancer`) at these axis values:
 
-`app/_layout.tsx` loads them with the existing Expo font module. The shared `Text` component selects a static Manrope weight; the editorial style uses Instrument Serif Italic. No native font config plugin is required.
+| File                       | Width | Weight | Used for                               |
+| -------------------------- | ----- | ------ | -------------------------------------- |
+| `ArchivoDisplay-ExtraBold` | 115   | 800    | Screen titles                          |
+| `ArchivoAnswer-ExtraBold`  | 80    | 800    | Answers, figures, rating labels        |
+| `ArchivoPoster-ExtraBold`  | 68    | 800    | Covers, questions, the largest numbers |
+
+`app/_layout.tsx` loads them with the existing Expo font module, and `src/brand.ts` names their roles. Interface text is the system font; a role passed to the shared `Text` component as `fontFamily` uses Archivo. The app needs no native font config plugin; `plugins/withRecollectWidget.cjs` bundles the poster and answer cuts with the iOS widget. Archivo covers Latin and Vietnamese; other scripts fall back to the system font.

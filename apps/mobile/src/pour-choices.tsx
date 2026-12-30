@@ -1,46 +1,29 @@
-import React, { useCallback, useId, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { isLiquidGlassAvailable } from 'expo-glass-effect';
+import { GlassContainer, GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
-import {
-  Button,
-  GlassEffectContainer,
-  HStack,
-  Host,
-  Image,
-  Namespace,
-  Text,
-} from '@expo/ui/swift-ui';
-import {
-  accessibilityAddTraits,
-  accessibilityHint,
-  accessibilityLabel,
-  accessibilityValue,
-  animation,
-  Animation,
-  background,
-  buttonStyle,
-  contentShape,
-  contentTransition,
-  font,
-  foregroundStyle,
-  frame,
-  glassEffect,
-  glassEffectId,
-  lineLimit,
-  minimumScaleFactor,
-  padding,
-  shapes,
-} from '@expo/ui/swift-ui/modifiers';
+import { SymbolView } from 'expo-symbols';
+import Animated, {
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { Text } from './text';
 import { systemColors as colors } from './theme';
 import { useReducedMotion } from './use-reduced-motion';
 
 const glass = isLiquidGlassAvailable();
+const Glass = Animated.createAnimatedComponent(GlassView);
 const HEIGHT = 44;
-/** Between open drops. The glass joins below `REACH`, so drops part as they settle. */
-const GAP = 7;
-const REACH = 6;
+/** Open drops, narrower only where the row is short of room, and the space between them. */
+const DROP = 44;
+const GAP = 6;
+/** Glass closer than this flows together. Under `GAP`, so the drops part as they settle. */
+const REACH = 5;
+const PILL_PADDING = 15;
 
 export type PourOption<Value> = {
   value: Value;
@@ -72,110 +55,189 @@ export function PourChoices<Value extends string | number | null>({
   align?: 'leading' | 'trailing';
 }) {
   const [open, setOpen] = useState(false);
+  // The drop that was current when they poured. It keeps its colour while they gather.
+  const [poured, setPoured] = useState(selected);
+  const [room, setRoom] = useState(0);
   const reduceMotion = useReducedMotion();
-  const namespace = useId();
+  const pour = useSharedValue(0);
   const close = useCallback(() => setOpen(false), []);
   useFocusEffect(useCallback(() => close, [close]));
+  useEffect(() => {
+    const to = open ? 1 : 0;
+    pour.value = reduceMotion ? to : withSpring(to, { duration: 540, dampingRatio: 0.76 });
+  }, [open, reduceMotion, pour]);
 
   const press = (value: Value) => {
     void Haptics.selectionAsync().catch(() => undefined);
+    if (!open) setPoured(value);
     setOpen(!open);
     if (open && value !== selected) onSelect(value);
   };
+  const drops = room > 0 && (
+    <>
+      {options.map((option, index) => (
+        <Drop
+          key={String(option.value)}
+          option={option}
+          slot={{ index, count: options.length, room, trailing: align === 'trailing' }}
+          pour={pour}
+          open={open}
+          current={option.value === selected}
+          tinted={option.value === poured}
+          label={label}
+          onPress={() => press(option.value)}
+        />
+      ))}
+    </>
+  );
   return (
-    <View style={styles.row} onAccessibilityEscape={close}>
+    <View
+      style={styles.row}
+      onAccessibilityEscape={close}
+      onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.width)}
+    >
       {open && (
         // A tap anywhere else puts it away.
         <Pressable accessible={false} style={styles.elsewhere} onPressIn={close} />
       )}
-      <Host ignoreSafeArea="all" style={styles.host}>
-        <Namespace id={namespace}>
-          <GlassEffectContainer
-            spacing={REACH}
-            modifiers={
-              reduceMotion
-                ? []
-                : [animation(Animation.spring({ duration: 0.45, bounce: 0.22 }), open)]
-            }
-          >
-            <HStack
-              spacing={GAP}
-              modifiers={[frame({ maxWidth: Infinity, height: HEIGHT, alignment: align })]}
-            >
-              {options
-                .filter((option) => open || option.value === selected)
-                .map((option) => {
-                  const current = option.value === selected;
-                  const filled = open && current;
-                  return (
-                    <Button
-                      // The current drop is the pill itself, so the others pour out of it.
-                      key={String(option.value)}
-                      onPress={() => press(option.value)}
-                      modifiers={[
-                        buttonStyle('plain'),
-                        accessibilityLabel(open ? option.label : label),
-                        accessibilityValue(open ? '' : option.label),
-                        accessibilityHint(open ? '' : 'Shows the choices'),
-                        ...(filled ? [accessibilityAddTraits(['isSelected'])] : []),
-                      ]}
-                    >
-                      <HStack
-                        spacing={5}
-                        modifiers={[
-                          foregroundStyle(filled ? colors.onFill : colors.ink),
-                          ...(open
-                            ? [frame({ minWidth: 36, maxWidth: 46, height: HEIGHT })]
-                            : [padding({ horizontal: 15 }), frame({ height: HEIGHT })]),
-                          contentShape(shapes.capsule()),
-                          ...(glass
-                            ? [
-                                glassEffect({
-                                  glass: {
-                                    variant: 'regular',
-                                    interactive: true,
-                                    tint: filled ? colors.accentFill : undefined,
-                                  },
-                                  shape: 'capsule',
-                                }),
-                                glassEffectId(String(option.value), namespace),
-                              ]
-                            : [
-                                background(
-                                  filled ? colors.accentFill : colors.surface,
-                                  shapes.capsule(),
-                                ),
-                              ]),
-                        ]}
-                      >
-                        <Text
-                          modifiers={[
-                            font({ textStyle: 'subheadline', weight: 'semibold' }),
-                            lineLimit(1),
-                            minimumScaleFactor(0.6),
-                            contentTransition('interpolate'),
-                          ]}
-                        >
-                          {open ? option.title : option.long}
-                        </Text>
-                        {open ? null : (
-                          <Image systemName="chevron.down" size={11} color={colors.muted} />
-                        )}
-                      </HStack>
-                    </Button>
-                  );
-                })}
-            </HStack>
-          </GlassEffectContainer>
-        </Namespace>
-      </Host>
+      {glass ? (
+        <GlassContainer spacing={REACH} style={styles.drops}>
+          {drops}
+        </GlassContainer>
+      ) : (
+        <View style={styles.drops}>{drops}</View>
+      )}
     </View>
+  );
+}
+
+/** One choice. Closed, the current one is the pill and the others rest inside it. */
+function Drop<Value>({
+  option,
+  slot: { index, count, room, trailing },
+  pour,
+  open,
+  current,
+  tinted,
+  label,
+  onPress,
+}: {
+  option: PourOption<Value>;
+  slot: { index: number; count: number; room: number; trailing: boolean };
+  /** 0 is the pill, 1 the open drops. */
+  pour: SharedValue<number>;
+  open: boolean;
+  current: boolean;
+  tinted: boolean;
+  label: string;
+  onPress(): void;
+}) {
+  const [words, setWords] = useState(60);
+  const drop = Math.min(DROP, (room - GAP * (count - 1)) / count);
+  const pill = words + PILL_PADDING * 2;
+  const width = current ? pill : drop;
+  // From the edge the pill rests on.
+  const rest = current ? 0 : PILL_PADDING;
+  const out = (trailing ? count - 1 - index : index) * (drop + GAP);
+
+  const shape = useAnimatedStyle(() => {
+    const height = interpolate(pour.value, [0, 1], [HEIGHT, drop]);
+    const inset = interpolate(pour.value, [0, 1], [rest, out]);
+    return {
+      width: interpolate(pour.value, [0, 1], [width, drop]),
+      // Round when open, also where the drops had to shrink.
+      height,
+      top: (HEIGHT - height) / 2,
+      ...(trailing ? { right: inset } : { left: inset }),
+    };
+  });
+  const long = useAnimatedStyle(() => ({
+    opacity: current ? interpolate(pour.value, [0, 0.5], [1, 0], 'clamp') : 0,
+  }));
+  const short = useAnimatedStyle(() => ({
+    opacity: interpolate(pour.value, [0.5, 1], [0, 1], 'clamp'),
+  }));
+  const fill = useAnimatedStyle(() => ({
+    opacity: tinted ? interpolate(pour.value, [0.3, 0.9], [0, 1], 'clamp') : 0,
+  }));
+
+  const hidden = !open && !current;
+  const content = (
+    <Pressable
+      accessible={!hidden}
+      accessibilityRole="button"
+      accessibilityLabel={hidden ? undefined : open ? option.label : label}
+      accessibilityValue={open || hidden ? undefined : { text: option.label }}
+      accessibilityHint={open ? undefined : 'Shows the choices'}
+      accessibilityState={open ? { selected: current } : { expanded: false }}
+      disabled={hidden}
+      hitSlop={(HEIGHT - drop) / 2}
+      onPress={onPress}
+      style={styles.face}
+    >
+      <Animated.View style={[StyleSheet.absoluteFill, styles.fill, fill]} />
+      {/* Laid out at its own width, whatever the drop's is now. */}
+      <Animated.View style={[styles.words, long]}>
+        <View
+          style={styles.pill}
+          onLayout={({ nativeEvent }) => setWords(Math.ceil(nativeEvent.layout.width))}
+        >
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.text}>
+            {option.long}
+          </Text>
+          <SymbolView
+            name="chevron.down"
+            size={11}
+            tintColor={colors.muted}
+            weight="semibold"
+            style={styles.chevron}
+          />
+        </View>
+      </Animated.View>
+      <Animated.View style={short}>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.15}
+          style={[styles.text, tinted && { color: colors.onFill }]}
+        >
+          {option.title}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+  // The current drop lies over the others while they are inside it.
+  const style = [styles.drop, { zIndex: current ? 1 : 0 }, shape];
+  return glass ? (
+    <Glass isInteractive={!hidden} accessibilityElementsHidden={hidden} style={style}>
+      {content}
+    </Glass>
+  ) : (
+    <Animated.View accessibilityElementsHidden={hidden} style={[style, styles.solid]}>
+      {content}
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   // Above the content after it, for the catch-all behind the open drops.
   row: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: HEIGHT, zIndex: 1 },
-  host: { height: HEIGHT, alignSelf: 'stretch' },
+  drops: { height: HEIGHT, alignSelf: 'stretch' },
   elsewhere: { position: 'absolute', top: -1000, bottom: -2000, left: -1000, right: -1000 },
+  drop: { position: 'absolute', borderRadius: HEIGHT / 2 },
+  solid: { backgroundColor: colors.surface },
+  face: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  fill: { backgroundColor: colors.accentFill, borderRadius: HEIGHT / 2 },
+  words: {
+    position: 'absolute',
+    left: '50%',
+    width: 200,
+    marginLeft: -100,
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chevron: { width: 11, height: 11 },
+  text: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
 });

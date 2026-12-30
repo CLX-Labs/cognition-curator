@@ -60,7 +60,7 @@ export default function Progress() {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, zIndex: 1 },
-  // The navigation bar's large title; see header.tsx.
-  title: { fontFamily: fonts.display, fontSize: 31, lineHeight: 38 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 52, zIndex: 1 },
+  // Type and place of the navigation bar's large title on the other tabs; see header.tsx.
+  title: { marginLeft: -4, fontFamily: fonts.display, fontSize: 31, lineHeight: 38 },
 });

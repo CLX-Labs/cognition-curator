@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import type {
   InsightDays,
   RecallCardInsights,
@@ -10,6 +10,7 @@ import { palettes, type CoverPalette } from './covers';
 import { plural } from './forecast';
 import { Icon, type IconName } from './icon';
 import { useCountUp } from './motion';
+import { PourChoices } from './pour-choices';
 import { RecallRing, WeekBars } from './recall-charts';
 import { Button, Choices, Empty, Text, fonts } from './ui';
 import { useSharedStyles } from './shared-styles';
@@ -21,16 +22,20 @@ const unsure = palettes.yellow.ground;
 export function InsightRange({
   days,
   onChange,
+  align,
 }: {
   days: InsightDays;
   onChange(days: InsightDays): void;
+  align?: 'leading' | 'trailing';
 }) {
   return (
-    <Choices<InsightDays>
+    <PourChoices<InsightDays>
+      align={align}
       label="Insight time range"
       options={([7, 30, 90, null] as const).map((value) => ({
         value,
         title: value === null ? 'All' : value + 'd',
+        long: value === null ? 'All time' : value + ' days',
         label: value === null ? 'All recorded history' : `Last ${value} days`,
       }))}
       selected={days}
@@ -76,28 +81,27 @@ export function InsightSummary({
   const [room, setRoom] = useState(Infinity);
   const figure = Math.round(Math.min(56, ring * 0.3));
   const periods = insights.weekly.slice(-8);
-  const tiles: { icon: IconName; value: string | number; label: string; palette: CoverPalette }[] =
-    [
-      { icon: 'flame', value: summary.activeDays, label: 'days', palette: palettes.red },
-      {
-        icon: 'today',
-        value: summary.reviewedCardCount,
-        label: 'of ' + summary.cardCount + ' cards',
-        palette: palettes.violet,
-      },
-      {
-        icon: 'check',
-        value: summary.consistentRememberedCardCount,
-        label: 'solid',
-        palette: palettes.green,
-      },
-      {
-        icon: 'again',
-        value: summary.repeatUnsureCardCount,
-        label: 'shaky',
-        palette: palettes.yellow,
-      },
-    ];
+  const tiles: { icon: IconName; value: number; label: string; palette: CoverPalette }[] = [
+    { icon: 'flame', value: summary.activeDays, label: 'days', palette: palettes.red },
+    {
+      icon: 'today',
+      value: summary.reviewedCardCount,
+      label: 'of ' + summary.cardCount + ' cards',
+      palette: palettes.violet,
+    },
+    {
+      icon: 'check',
+      value: summary.consistentRememberedCardCount,
+      label: 'solid',
+      palette: palettes.green,
+    },
+    {
+      icon: 'again',
+      value: summary.repeatUnsureCardCount,
+      label: 'shaky',
+      palette: palettes.yellow,
+    },
+  ];
   return (
     <View
       onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.height)}
@@ -138,9 +142,7 @@ export function InsightSummary({
             style={[styles.tile, { backgroundColor: palette.ground }]}
           >
             <Icon name={icon} size={18} color={palette.text} />
-            <Text allowFontScaling={false} style={[styles.figure, { color: palette.text }]}>
-              {value}
-            </Text>
+            <Figure value={value} color={palette.text} />
             <Text
               allowFontScaling={false}
               numberOfLines={1}
@@ -183,6 +185,16 @@ export function InsightSummary({
         </Text>
       )}
     </View>
+  );
+}
+
+/** A tile's number. On iOS it counts to its new value when the range changes. */
+function Figure({ value, color }: { value: number; color: string }) {
+  const counted = useCountUp(value, 420, value);
+  return (
+    <Text allowFontScaling={false} style={[styles.figure, { color }]}>
+      {Platform.OS === 'ios' ? counted : value}
+    </Text>
   );
 }
 

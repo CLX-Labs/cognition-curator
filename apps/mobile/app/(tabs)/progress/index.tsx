@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import type { InsightDays } from '@recollect/contracts';
 import { explainInsights, InsightRange, InsightSummary } from '../../../src/insight-panels';
 import { personalInsights } from '../../../src/personal-insights';
 import { useStore } from '../../../src/store';
-import { Button, Screen } from '../../../src/ui';
+import { Button, Screen, Text, fonts } from '../../../src/ui';
+
+// On iOS the page draws its own large title, so the range can sit beside it.
+const ownTitle = Platform.OS === 'ios';
 
 export default function Progress() {
   const { data } = useStore();
@@ -14,14 +17,29 @@ export default function Progress() {
   return (
     <Screen
       fixed
-      large
-      title="Progress"
+      large={!ownTitle}
+      title={ownTitle ? undefined : 'Progress'}
+      name="Progress"
       right={[
         { label: 'About these numbers', icon: 'info', onPress: explainInsights },
         { label: 'Friends', icon: 'people', onPress: () => router.push('/friends') },
       ]}
     >
-      <InsightRange days={days} onChange={setDays} />
+      {ownTitle ? (
+        <View style={styles.head}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.2}
+            style={styles.title}
+          >
+            Progress
+          </Text>
+          <InsightRange days={days} onChange={setDays} align="trailing" />
+        </View>
+      ) : (
+        <InsightRange days={days} onChange={setDays} />
+      )}
       <View style={{ flex: 1, paddingVertical: 14 }}>
         <InsightSummary insights={insights} fill />
       </View>
@@ -40,3 +58,9 @@ export default function Progress() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, zIndex: 1 },
+  // The navigation bar's large title; see header.tsx.
+  title: { fontFamily: fonts.display, fontSize: 31, lineHeight: 38 },
+});

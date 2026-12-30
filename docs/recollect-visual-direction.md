@@ -1,8 +1,8 @@
 # Recollect: for the curious
 
-The selected direction is **artful and editorial**, with expressive typography and asymmetric layouts. The website and mobile app share this visual language.
+The website is **artful and editorial**, with expressive typography and asymmetric layouts. The mobile app follows its own direction, **The Shelf**, described under [Mobile app](#mobile-app).
 
-## Visual language
+## Website visual language
 
 - Warm paper, near-black typography, cobalt, and a restrained yellow accent.
 - Manrope for bold headlines, labels, body copy, and controls; Instrument Serif for a few large, expressive words. Monospace labels provide quiet navigation and section indexes.
@@ -21,43 +21,62 @@ The selected direction is **artful and editorial**, with expressive typography a
 
 ## Mobile app
 
-Manrope and Instrument Serif are bundled with the app, including their open font licenses. Fonts load at runtime through the existing Expo font module, preserving the installed iOS runtime for OTA delivery. The original app icon is unchanged.
+**The Shelf.** Every deck has a real cover, and covers carry the app. Interface chrome is white, ink and one gray surface; colour comes from decks. There are no bordered cards, uppercase mono labels, or decorative patterns.
 
-Warm paper, thin rules, stronger headlines, yellow highlights, and cobalt actions carry through Today, Practice, Create, Progress, You, deck management, card editing, and sign-in. Review has a cobalt background with a paper question face and yellow answer face. The mobile layout keeps fixed review controls, comfortable tap targets, and the existing bottom tabs.
+### Type and colour
 
-Card review uses a direct, binary interaction:
+Archivo is the only typeface, in three widths: expanded for screen titles, normal for interface text, condensed for covers, questions and large figures. Files, axis values and the licence are in `apps/mobile/assets/fonts`. Fonts load at runtime through the existing Expo font module, so the installed iOS runtime is preserved for OTA delivery. The app icon and native splash are unchanged.
 
-- Tap the card to flip between question and answer; this never records a rating.
+Interface tokens (colours, radii, font roles) are in `apps/mobile/src/brand.ts`. Ink fills mark a selection; blue `#1D47C9` marks the one main action on a page.
+
+### Covers
+
+`apps/mobile/src/covers.ts` holds everything that defines a cover: ten palettes, the drawing each icon and subject keyword maps to, and the choices offered in the cover editor. A cover is derived from the deck, so the same deck looks the same on every device.
+
+- **Colour.** An exact palette colour is used as chosen. Older or shared colours snap to the nearest palette by hue, so any stored colour carries poster type at 4.5:1 or better. Decks with the former default colour get a stable palette from their ID. New decks save the colour that was on screen.
+- **Drawing.** A chosen icon wins, then a keyword in the deck's name, then an abstract drawing from the ID. An unfamiliar emoji is part of the deck, so it is drawn at poster size. Icons are still stored as emoji, which keeps shared copies and older app versions compatible.
+- **Photo.** The photo fills the lower half and the title stays on the palette colour above it.
+- **Title.** `poster-type.ts` picks the largest size that fits without breaking a word, and truncates only at the minimum size.
+
+Drawings and interface icons are SVG sources in `scripts/generate-cover-art.mjs`, exported as white PNGs that the app tints. Run it with the optional `sharp` tool after editing a drawing. All of them are original, decorative and hidden from assistive technology.
+
+### Navigation
+
+Today, Library, Create and Progress are tabs. The account screen, still titled “You”, opens from the avatar on Today. Library has a Discover side for the marketplace; `/marketplace` links open it. A bar with everything due stays docked above the tabs on Today and Library, and hides when nothing is due.
+
+### Welcome and loading
+
+Sign-in shows a shelf of covers running off both edges above one promise and the Apple button. An empty library offers starter subjects as covers: tapping one opens Create with its topic filled in. The launch screen repeats the native splash, so startup reads as one screen, and adds a spinner only after 0.7 seconds.
+
+### Review
+
+Review takes the deck's colour full screen, with a progress segment per card. The question is the tap target; its answer rises under it as a white sheet so both stay visible, and two large rating areas appear with it.
+
+- Tap to show or hide the answer; this never records a rating.
 - Swipe right to remember. A scheduled review saves `good` and advances.
 - Swipe left when unsure. A scheduled review saves `again` and advances.
+- While dragging, a label names the outcome before release. Swipes also work before the answer is shown.
 - Practice anytime includes cards that are not due yet. Each response updates the review schedule, just like daily review; missed cards do not repeat in the same session.
-- “Not sure” schedules the next review in 3 days. “I remember” starts at 7 days and grows with repeated recall. Historical v1 review events retain their original scheduling rules when replayed.
-- In You, Edit profile changes the account name and photo. Photos are cropped to a square, resized to 512 px, and saved as small private JPEGs; the home greeting and avatar use the saved profile.
-- Visible buttons and accessible card actions provide the same choices without gestures.
+- Rating areas show when the card comes back. “Not sure” schedules the next review in 3 days. “I remember” starts at 7 days and grows with repeated recall. Historical v1 review events retain their original scheduling rules when replayed.
+- Accessible card actions provide the same choices without gestures.
 
-Short or vertical drags, cancelled gestures, and multiple fingers do not record a response. Saves are guarded against duplicate actions, and a failed save keeps the current card available for retry. Library synchronization preserves the session queue and current face. Reduced motion disables the flip and spring animation.
+Short or vertical drags, cancelled gestures, and multiple fingers do not record a response. Saves are guarded against duplicate actions, and a failed save keeps the current card available for retry. Library synchronization preserves the session queue and current face. Reduced motion disables the answer's rise, the tilt and the spring.
 
-Review and practice use a fixed layout with no scroll responder around the card. The card fills the available space above its controls, and long text is bounded without reducing the user's font size. “Read in full,” hints, and context open a separate reading view; scrolling is confined to that view while review swipes and rating controls are disabled. Closing reading returns to the same card and face.
+There is no scroll responder around the card. Text is sized to the space and bounded without going below the user's text size; the drawing gives way before a question shrinks. “Read in full,” hints, and context open a separate reading view, and the card menu leads to editing. Swipes and ratings are disabled while either is open, and closing it returns to the same card and face.
 
-Each saved response gives an explicit native haptic: one firm impact for remembered, two light impacts 140 ms apart for unsure. Revealing an answer or opening a hint gives a separate selection tick; flipping back, reading the full text, and closing reading stay silent. A new interaction cancels any remaining pulse, and feedback stops when review loses focus or the app backgrounds. Device feedback never delays saving, flipping, or advancing.
+Each saved response gives an explicit native haptic: one firm impact for remembered, two light impacts 140 ms apart for unsure. Revealing an answer or opening a hint gives a separate selection tick; hiding the answer, reading the full text, and closing reading stay silent. A new interaction cancels any remaining pulse, and feedback stops when review loses focus or the app backgrounds. Device feedback never delays saving, revealing, or advancing.
 
-A small yellow “Remembered” or lilac “Review later” badge floats above the controls for half a second, without moving content or delaying the next card. Reduced motion keeps this cue stationary. There is no saving banner or intermediate saved screen. Cancelled gestures, failed saves, and a session that has already closed produce no confirmation feedback.
+A small “Remembered” or “Review later” badge floats above the controls for half a second, without moving content or delaying the next card. Reduced motion keeps this cue stationary. There is no saving banner or intermediate saved screen. Cancelled gestures, failed saves, and a session that has already closed produce no confirmation feedback.
 
-Keep card fronts succinct. Saved cards, AI suggestions, and practice have distinct actions. The sculpture is used on sign-in; the app's learning screens remain focused on the user's own cards.
+### Forecast
 
-## Shapes and patterns
+Today shows cards coming due over the next seven days (`forecast.ts`). Overdue cards count today, paused decks are left out, and each card appears once because its date after the next review is not known yet.
 
-Three original geometric motifs bring a collected, printed quality to the app, inspired by [Book of Shapes](https://bookofshapes.com/):
+In You, Edit profile changes the account name and photo. Photos are cropped to a square, resized to 512 px, and saved as small private JPEGs.
 
-| Motif | Palette                          | Placement                                |
-| ----- | -------------------------------- | ---------------------------------------- |
-| Weave | Cobalt arcs on yellow            | Deck covers and the account header       |
-| Flow  | Curving lines on lilac           | Creation and exploration                 |
-| Orbit | Yellow and paper rings on cobalt | Daily practice, progress, and completion |
+## Website shapes and patterns
 
-Artwork sits beside information in its own bounded tile. Card faces, charts, form fields, and response controls remain clear. Deck cover families are chosen deterministically from the deck ID and retain the user's chosen color and icon. The app icon and profile photos remain unchanged.
-
-SVG originals and compact retina PNGs live together in `apps/landing/assets/patterns`. The app uses bundled native images, with no new drawing library, animation, network requests, or native runtime changes. Every pattern is decorative and excluded from touch handling and the accessibility tree.
+Three original geometric motifs bring a collected, printed quality to the website, inspired by [Book of Shapes](https://bookofshapes.com/): **Weave** (cobalt arcs on yellow), **Flow** (curving lines on lilac) and **Orbit** (yellow and paper rings on cobalt). SVG originals and compact retina PNGs live together in `apps/landing/assets/patterns`. The mobile app no longer uses them.
 
 The reference site's [license](https://bookofshapes.com/license) permits use of its generated patterns in products, with exceptions for three named recreations. Recollect's geometry is original; it does not use those recreations or the site's source code.
 

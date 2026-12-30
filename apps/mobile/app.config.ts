@@ -20,13 +20,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   backgroundColor: '#F7F5F0',
   orientation: 'portrait',
   scheme: 'cognitioncurator',
-  userInterfaceStyle: 'light',
+  // Follows the system. You > Appearance overrides it on the device.
+  userInterfaceStyle: 'automatic',
   platforms: ['ios', 'android'],
   ios: {
     bundleIdentifier: 'collect.software.cognition-curator',
     appleTeamId: 'KF8643NB33',
-    // Follows the system; You > Appearance overrides it. Android is light until its interface is chosen.
-    userInterfaceStyle: 'automatic',
     supportsTablet: true,
     usesAppleSignIn: true,
     entitlements: {
@@ -34,7 +33,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
-  android: { package: 'collect.software.cognitioncurator' },
+  android: {
+    package: 'collect.software.cognitioncurator',
+    // Light until its interface is chosen.
+    userInterfaceStyle: 'light',
+  },
   plugins: [
     'expo-router',
     'expo-apple-authentication',

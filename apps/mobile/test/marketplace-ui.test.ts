@@ -19,16 +19,21 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: '00000000-0000-4000-8000-000000000003' }),
   router: { push: rig.push, dismissTo: vi.fn() },
 }));
-vi.mock('react-native', () => ({
-  View: ({ children, ...props }: { children: React.ReactNode }) =>
-    React.createElement('view', props, children),
-  Pressable: ({ children, ...props }: { children: React.ReactNode }) =>
-    React.createElement('pressable', props, children),
-  Switch: (props: object) => React.createElement('switch', props),
-  Alert: { alert: vi.fn() },
-  Image: () => null,
-  Linking: { openURL: vi.fn() },
-}));
+vi.mock('react-native', () => {
+  const host =
+    (name: string) =>
+    ({ children, ...props }: { children?: React.ReactNode }) =>
+      React.createElement(name, props, children);
+  return {
+    View: host('view'),
+    ScrollView: host('scroll'),
+    ActivityIndicator: host('spinner'),
+    Alert: { alert: vi.fn() },
+    Image: () => null,
+    Linking: { openURL: vi.fn() },
+    StyleSheet: { create: <T>(styles: T) => styles },
+  };
+});
 vi.mock('../src/api', () => ({ api: { request: rig.request }, ApiError: class extends Error {} }));
 vi.mock('expo-crypto', () => ({
   CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
@@ -51,33 +56,27 @@ vi.mock('../src/deck-cover', () => ({
   useDeckPhoto: () => ({ photo: null, onError: () => {} }),
 }));
 vi.mock('../src/icon', () => ({ Icon: () => null }));
-vi.mock('../src/ui', () => ({
-  Screen: ({ children, ...props }: { children: React.ReactNode }) =>
-    React.createElement('screen', props, children),
-  Panel: ({ children, ...props }: { children: React.ReactNode }) =>
-    React.createElement('panel', props, children),
+vi.mock('../src/form', async () => (await import('./native-doubles')).form);
+vi.mock('../src/shelf', () => ({
+  CoverGrid: ({ items, render }: any) => items.map((item: object) => render(item, 150, 0)),
+  ShelfDeck: ({ label, onPress }: { label: string; onPress(): void }) =>
+    React.createElement('pressable', { onPress }, React.createElement('text', {}, label)),
+}));
+vi.mock('../src/ui', async () => ({
+  Screen: (await import('./native-doubles')).Screen,
   Text: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('text', props, children),
   Button: (props: object) => React.createElement('button', props),
-  Back: (props: object) => React.createElement('back', props),
   Empty: (props: object) => React.createElement('empty', props),
-  Field: (props: object) => React.createElement('field', props),
+  MenuButton: (props: object) => React.createElement('menu', props),
   colors: {},
-  Choices: (props: object) => React.createElement('choices', props),
-  RadioRow: (props: object) => React.createElement('radio', props),
-  Row: ({ label, title, expanded, onPress }: Record<string, any>) =>
-    React.createElement('pressable', {
-      accessibilityLabel: label ?? title,
-      accessibilityState: { expanded },
-      onPress,
-    }),
   s: {},
   reportError: vi.fn(),
 }));
 import DeckMarketplace from '../src/deck-marketplace';
 import MarketplaceDetail from '../app/marketplace/[id]';
 import MarketplaceCatalog from '../src/marketplace-catalog';
-import { MarketplaceMetrics } from '../src/marketplace-ui';
+import { marketplaceMetrics } from '../src/marketplace-ui';
 
 let renderer: ReactTestRenderer | null = null;
 const deckId = '00000000-0000-4000-8000-000000000002';
@@ -171,8 +170,6 @@ it('requires a deliberate rights acknowledgement and keeps the publication form 
     throw new Error('Unexpected request');
   });
   await mount(React.createElement(DeckMarketplace, { deckId }));
-  expect(rig.request).not.toHaveBeenCalled();
-  await act(async () => renderer!.root.findByType('pressable').props.onPress());
   await press('Publish this deck…');
   expect(toggle('Show download count').props.value).toBe(false);
   expect(toggle('Show aggregate practice activity').props.value).toBe(false);
@@ -208,7 +205,6 @@ it('shows the reviewed image and explicitly includes it in public visibility and
     throw new Error('Unexpected request');
   });
   await mount(React.createElement(DeckMarketplace, { deckId }));
-  await act(async () => renderer!.root.findByType('pressable').props.onPress());
   await press('Publish this deck…');
   expect(renderer!.root.findByType('deck-art').props.deck.imageDataUrl).toBe(photo);
   expect(body()).toContain('deck image');
@@ -224,25 +220,19 @@ it('does not substitute zero or leak returned metrics when the owner hides eithe
     downloadCount: 17,
     usageStats: { learnerBand: '5–9', reviewBand: '10–24', recallBand: 'mixed', windowDays: 30 },
   } as MarketplaceListing;
-  await mount(React.createElement(MarketplaceMetrics, { listing: value }));
-  expect(body()).not.toContain('17');
-  expect(body()).not.toContain('5–9');
-  expect(body()).not.toContain('downloads');
-  await act(async () =>
-    renderer!.update(
-      React.createElement(MarketplaceMetrics, {
-        listing: {
-          ...value,
-          showDownloadCount: true,
-          showUsageStats: true,
-          downloadCount: null,
-          usageStats: null,
-        },
-      }),
-    ),
-  );
-  expect(body()).not.toContain('0');
-  expect(body()).not.toContain('reviews');
+  expect(marketplaceMetrics(value)).toEqual([]);
+  expect(
+    marketplaceMetrics({
+      ...value,
+      showDownloadCount: true,
+      showUsageStats: true,
+      downloadCount: null,
+      usageStats: null,
+    }),
+  ).toEqual([]);
+  expect(marketplaceMetrics({ ...value, showDownloadCount: true })).toEqual([
+    { title: 'Downloads', value: '17' },
+  ]);
 });
 
 it('freezes the reviewed publication and requires a new acknowledgement when its cards change', async () => {
@@ -250,7 +240,6 @@ it('freezes the reviewed publication and requires a new acknowledgement when its
     path === '/v1/marketplace/mine' ? { listings: [] } : { downloads: [] },
   );
   await mount(React.createElement(DeckMarketplace, { deckId }));
-  await act(async () => renderer!.root.findByType('pressable').props.onPress());
   await press('Publish this deck…');
   await act(async () =>
     toggle('I have the rights to share this deck and image').props.onValueChange(true),
@@ -280,7 +269,6 @@ it('does not open a publication form after its preparation read finishes off scr
     path === '/v1/marketplace/mine' ? { listings: [] } : { downloads: [] },
   );
   await mount(React.createElement(DeckMarketplace, { deckId }));
-  await act(async () => renderer!.root.findByType('pressable').props.onPress());
   const held = deferred<unknown>();
   rig.repository.getState = () => held.promise;
   await act(async () => {
@@ -306,7 +294,6 @@ it('preserves a downloaded learner’s contribution control independently of lis
     throw new Error('Unexpected request');
   });
   await mount(React.createElement(DeckMarketplace, { deckId }));
-  await act(async () => renderer!.root.findByType('pressable').props.onPress());
   expect(toggle('Contribute my practice activity').props.value).toBe(true);
   await act(async () => toggle('Contribute my practice activity').props.onValueChange(false));
   expect(rig.request).toHaveBeenCalledWith('/v1/marketplace/listings/' + listingId + '/usage', {
@@ -339,7 +326,7 @@ it('does not open a downloaded deck when the signed-in account changes during th
   await act(async () => renderer!.update(React.createElement(MarketplaceDetail)));
   await act(async () => pending.resolve({ listingId, deckId, version: 1, contributeUsage: false }));
   expect(rig.push).not.toHaveBeenCalled();
-  expect(renderer!.root.findByType('screen').props.title).toBe('Other account view');
+  expect(renderer!.root.findByType('screen').props.name).toBe('Other account view');
 });
 
 it('keeps publication controls available when the source deck is no longer in the library', async () => {
@@ -374,7 +361,7 @@ it('keeps publication controls available when the source deck is no longer in th
   expect(body()).not.toContain('9');
 });
 
-it('replaces paginated catalog results when searching and preserves the search draft on failure', async () => {
+it('replaces paginated catalog results once typing pauses, and says when a search fails', async () => {
   const first = listing();
   const second = {
     ...listing(),
@@ -386,16 +373,19 @@ it('replaces paginated catalog results when searching and preserves the search d
     if (path.includes('cursor=')) return { listings: [second], nextCursor: null };
     return { listings: [first], nextCursor: 'next-page' };
   });
-  await mount(React.createElement(MarketplaceCatalog));
+  vi.useFakeTimers();
+  await mount(React.createElement(MarketplaceCatalog, { search: '' }));
   expect(body()).toContain('Alternators');
   await press('More decks');
   expect(body()).toContain('Second subject');
-  const field = renderer!.root.findByType('field');
-  expect(field.props.maxLength).toBe(100);
-  await act(async () => field.props.onChangeText('Italian'));
-  await press('Search');
+  const requests = rig.request.mock.calls.length;
+  for (const search of ['Ital', 'Italian'])
+    await act(async () => renderer!.update(React.createElement(MarketplaceCatalog, { search })));
+  expect(rig.request).toHaveBeenCalledTimes(requests);
+  await act(async () => vi.advanceTimersByTimeAsync(400));
+  vi.useRealTimers();
+  expect(rig.request).toHaveBeenCalledTimes(requests + 1);
   expect(body()).not.toContain('Alternators');
   expect(body()).not.toContain('Second subject');
   expect(body()).toContain('Search connection interrupted');
-  expect(renderer!.root.findByType('field').props.value).toBe('Italian');
 });

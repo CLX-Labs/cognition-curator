@@ -55,7 +55,12 @@ vi.mock('../src/store', () => ({
 }));
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => rig.params,
-  useSegments: () => [],
+  useNavigation: () => ({ getState: () => undefined }),
+  Stack: {
+    Screen: ({ options }: { options: { title: string } }) =>
+      React.createElement('text', {}, options.title),
+    Toolbar: () => null,
+  },
   useFocusEffect: (effect: () => void | (() => void)) => {
     React.useEffect(() => {
       rig.focusEffect = effect;
@@ -72,6 +77,10 @@ vi.mock('expo-router', () => ({
     navigate: vi.fn(),
   },
 }));
+vi.mock('@expo/ui/swift-ui', async () => (await import('./native-doubles')).swiftUI);
+vi.mock('@expo/ui/swift-ui/modifiers', async () => (await import('./native-doubles')).modifiers);
+vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
+vi.mock('expo-glass-effect', () => ({ isLiquidGlassAvailable: () => true }));
 vi.mock('react-native', () => {
   const host =
     (name: string) =>
@@ -82,7 +91,7 @@ vi.mock('react-native', () => {
     Text: host('text'),
     TextInput: host('input'),
     Pressable: host('pressable'),
-    KeyboardAvoidingView: host('keyboard-avoiding'),
+    RefreshControl: () => null,
     ScrollView: React.forwardRef(({ children, ...props }: { children?: React.ReactNode }, ref) => {
       React.useImperativeHandle(ref, () => ({ scrollTo: rig.scrollTo }));
       return React.createElement('scroll', props, children);
@@ -140,10 +149,12 @@ vi.mock('react-native-safe-area-context', () => ({
     React.createElement('safe-area', props, children),
 }));
 import { Animated } from 'react-native';
+import { router } from 'expo-router';
 import LandingShelf from '../src/landing-shelf';
+import SessionComplete, { EXIT_DELAY } from '../src/session-complete';
 import ReviewCard from '../src/review-card';
 import ReviewScreen from '../src/review-screen';
-import { Screen } from '../src/ui';
+import { Screen, SyncNotice } from '../src/ui';
 
 const timestamp = '2026-10-13T12:00:00.000Z';
 const deck: Deck = {
@@ -227,10 +238,11 @@ function controls(): ReactTestInstance[] {
     .findAll((node) => node.type === 'view' && node.props.testID === 'review-controls')[0]!
     .findAllByType('pressable');
 }
+/** What the page says: visible text, or the spoken label that stands in for it. */
 function text() {
   return renderer!.root
     .findAllByType('text')
-    .flatMap((node) => node.children)
+    .flatMap((node) => node.props.accessibilityLabel ?? node.children)
     .join(' ')
     .replace(/\s+/g, ' ');
 }
@@ -306,12 +318,14 @@ it.each([false, true])(
     expect(text()).toContain(first.front);
     expect(text()).not.toContain(second.front);
     await flip();
-    expect(text()).toContain('Back in 5 days');
-    expect(text()).toContain('Back in 10 days');
+    expect(button('Not sure').props.accessibilityHint).toBe('Back in 5 days');
+    expect(button('I remember').props.accessibilityHint).toBe('Back in 10 days');
+    expect(text()).toContain('10 days');
     await swipe(140);
     expect(rig.rate).toHaveBeenCalledExactlyOnceWith(first.id, 'good', 0);
     expect(text()).toContain(practice ? 'Practice complete' : 'Session complete');
     expect(text()).not.toContain(second.front);
+    await elapse(EXIT_DELAY);
     expect(button('Back to category')).toBeDefined();
   },
 );
@@ -393,12 +407,12 @@ async function flip() {
   await act(async () => cardView().props.onPress());
 }
 function reader() {
-  return renderer!.root.findByProps({ testID: 'review-reader' }).findByType('modal');
+  return renderer!.root.findByType('modal');
 }
 function readingText() {
   return reader().findByProps({ testID: 'review-reader-text' }).findByType('text');
 }
-const closeReader = () => press('Back to review');
+const closeReader = () => press('Close');
 async function swipe(dx: number, dy = 0, vx = 0) {
   const gesture = gestureView();
   await act(async () => {
@@ -412,7 +426,7 @@ function actions() {
 }
 
 it.each([false, true])(
-  'keeps active review fixed and restores scrolling after the swipe session ends (practice=%s)',
+  'keeps the review and its ending on fixed pages, without a scroll view (practice=%s)',
   async (practice) => {
     if (practice) rig.params.practice = 'true';
     await mount();
@@ -422,7 +436,7 @@ it.each([false, true])(
     expect(text()).toContain(second.front);
     await swipe(-140);
     expect(text()).toContain(practice ? 'Practice complete' : 'Session complete');
-    expect(renderer!.root.findAllByType('scroll')).toHaveLength(1);
+    expect(renderer!.root.findAllByType('scroll')).toHaveLength(0);
     expect(
       renderer!.root.findAll(
         (node) => typeof node.type === 'string' && node.props.testID === 'review-gesture',
@@ -450,8 +464,6 @@ it.each([false, true])(
     rig.revealHaptic.mockClear();
     await press('Read in full');
     expect(readingText().children.join('')).toBe(revealed ? first.back : first.front);
-    expect(reader().findByType('status-bar').props.barStyle).toBe('light-content');
-    expect(reader().findAllByType('safe-area-provider')).toHaveLength(1);
     const question = reader().findAllByProps({ testID: 'review-reader-question' });
     expect(question.length > 0).toBe(revealed);
     if (revealed) expect(question[0]!.findByType('text').children.join('')).toBe(first.front);
@@ -510,7 +522,7 @@ it.each([
     await mount();
     if (revealed) await flip();
     await press(action);
-    const manage = button('Edit or delete card').props.onPress;
+    const manage = button(/^Edit or delete card\. This leaves/).props.onPress;
     await act(async () => {
       manage();
       manage();
@@ -532,19 +544,16 @@ it.each([
   },
 );
 
-it('offers card options that never rate or flip, and leave only through edit', async () => {
+it('offers card options in a menu that is off while something is open, and leaves only through edit', async () => {
   await mount();
-  await press('Card options');
-  expect(cardView().props.disabled).toBe(true);
-  await swipe(140);
-  await flip();
-  expect(rig.rate).not.toHaveBeenCalled();
-  expect(rig.revealHaptic).not.toHaveBeenCalled();
+  const menu = () => renderer!.root.findByType('menu').props;
+  expect(menu().disabled).toBe(false);
   await press('Show a hint');
   expect(rig.revealHaptic).toHaveBeenCalledOnce();
   expect(readingText().children.join('')).toBe(first.hint);
+  expect(menu().disabled).toBe(true);
   await closeReader();
-  await press('Card options');
+  expect(rig.rate).not.toHaveBeenCalled();
   await press('Edit or delete card');
   expect(rig.replace).toHaveBeenCalledExactlyOnceWith({
     pathname: '/cards/[id]',
@@ -579,15 +588,15 @@ it('tapping to reveal ticks once while flipping back stays silent without rating
   await mount();
   expect(text()).toContain(first.front);
   expect(text()).not.toContain(first.back);
-  expect(actions()).toEqual(['Show the answer', 'Read in full', 'Hint']);
+  expect(actions()).toEqual(['Show answer', 'Hint']);
   await flip();
   expect(rig.revealHaptic).toHaveBeenCalledExactlyOnceWith();
   // The question stays in view above its answer.
   expect(text()).toContain(first.back);
   expect(text()).toContain(first.front);
   expect(actions()).toEqual(['Not sure', 'I remember']);
-  expect(text()).toContain('Back in 3 days');
-  expect(text()).toContain('Back in 7 days');
+  expect(text()).toContain('3 days');
+  expect(text()).toContain('7 days');
   await flip();
   expect(text()).toContain(first.front);
   expect(text()).not.toContain(first.back);
@@ -726,7 +735,7 @@ it('blocks duplicate swipes, button presses and flips while saving', async () =>
   await swipe(-160);
   await flip();
   await press('Read in full');
-  await press('Card options');
+  expect(renderer!.root.findByType('menu').props.disabled).toBe(true);
   expect(rig.rate).toHaveBeenCalledTimes(1);
   expect(rig.cancelHaptic).toHaveBeenCalledTimes(1);
   expect(rig.haptic).not.toHaveBeenCalled();
@@ -949,18 +958,26 @@ it('closes a session with its totals, its decks and when the cards return', asyn
   await mount();
   await swipe(140);
   await swipe(-140);
-  expect(text()).toContain('cards back on the shelf');
-  expect(text()).toContain('1 remembered. 1 will come back sooner.');
+  const labels = renderer!.root.findAllByType('view').map((node) => node.props.accessibilityLabel);
+  expect(labels).toEqual(expect.arrayContaining(['1 remembered', '1 not sure']));
   expect(renderer!.root.findByType(LandingShelf).props.decks).toMatchObject([
-    { deck: { id: deck.id }, caption: '2 cards' },
+    { deck: { id: deck.id } },
   ]);
   expect(
     renderer!.root
       .findAllByType('view')
       .some((node) => /, 2 cards back$/.test(node.props.accessibilityLabel ?? '')),
   ).toBe(true);
-  // The way out is ready at once.
-  expect(button('Back to deck').props.disabled).toBeFalsy();
+  // A second tap meant for the last card finds nothing to press here.
+  expect(find('Back to deck')).toBeUndefined();
+  await elapse(EXIT_DELAY - 1);
+  expect(find('Back to deck')).toBeUndefined();
+  await elapse(1);
+  await press('Back to deck');
+  expect(router.dismissTo).toHaveBeenCalledExactlyOnceWith({
+    pathname: '/decks/[id]',
+    params: { id: deck.id },
+  });
 });
 
 it('cleans up feedback when leaving a session instead of showing it in the next one', async () => {
@@ -1004,7 +1021,6 @@ it('practice records the same ratings as daily review without repeating missed c
   expect(rig.rate).toHaveBeenCalledExactlyOnceWith(first.id, 'again', 0);
   await rate(true);
   expect(text()).toContain('Practice complete');
-  expect(text()).toContain('Your next review dates are saved.');
   expect(rig.rate).toHaveBeenCalledTimes(2);
   expect(rig.rate).toHaveBeenLastCalledWith(second.id, 'good', 0);
 });
@@ -1136,7 +1152,7 @@ it('opens a future-due widget card as free practice and shows its scheduled revi
   expect(text()).toContain('Next scheduled review ' + new Date(future).toLocaleDateString());
   expect(text()).toContain(second.front);
   expect(text()).not.toContain(first.front);
-  expect(text()).not.toContain('All caught up.');
+  expect(text()).not.toContain('All caught up');
   await flip();
   expect(text()).toContain(second.back);
   await rate(true);
@@ -1180,14 +1196,18 @@ it('accessible card actions use the same scheduling path as swipes', async () =>
   expect(text()).toContain('Session complete');
 });
 
-it('offline feedback still appears during review and normal sync feedback appears outside review', async () => {
+it('says when the library is offline or needs attention, and stays quiet about ordinary syncing', async () => {
   rig.syncState = 'offline';
   rig.data = { ...rig.data!, pending: 1 };
   await mount();
-  expect(text()).toContain('Offline · your library is available');
-  rig.syncState = 'idle';
-  await act(async () => renderer!.update(React.createElement(Screen, { children: null })));
-  expect(text()).toContain('1 changes saved on this device');
+  expect(text()).toContain('Offline');
+  rig.syncState = 'syncing';
+  await act(async () => renderer!.update(React.createElement(SyncNotice)));
+  expect(text()).toBe('');
+  rig.data = { ...rig.data!, issues: [{}] as LocalSnapshot['issues'] };
+  await act(async () => renderer!.update(React.createElement(SyncNotice)));
+  await press('1 changes need attention');
+  expect(router.navigate).toHaveBeenCalledWith('/profile/issues');
 });
 
 it('switching review mode starts a fresh session while a normal rerender does not', async () => {
@@ -1234,8 +1254,8 @@ it.each(['question', 'answer', 'reader'])(
     expect(rig.rate).not.toHaveBeenCalled();
     await rate(true);
     expect(rig.rate).toHaveBeenCalledExactlyOnceWith(second.id, 'good', 0);
-    const completion = renderer!.root.findByType(Screen);
-    expect(completion.props.title).toBe('Nicely done.');
+    const completion = renderer!.root.findByType(SessionComplete);
+    expect(completion.props.summary).toMatchObject({ remembered: 1, unsure: 0 });
     expect(completion.findAllByType('text').some((node) => node.children.join('') === '1')).toBe(
       true,
     );
@@ -1295,7 +1315,7 @@ it('removes a remotely reviewed queued card without adding newly due cards or re
   expect(rig.rate.mock.calls.map(([id]) => id)).toEqual([second.id, first.id]);
   expect(
     renderer!.root
-      .findByType(Screen)
+      .findByType(SessionComplete)
       .findAllByType('text')
       .some((node) => node.children.join('') === '2'),
   ).toBe(true);
@@ -1305,10 +1325,9 @@ it('finishes with zero responses when sync makes every queued card not due', asy
   await mount();
   rig.data = { ...rig.data!, cards: [tomorrow(first), tomorrow(second)] };
   await refreshReview();
-  expect(renderer!.root.findByType(Screen).props.title).toBe('All caught up.');
-  expect(text()).toContain('Session complete');
-  expect(text()).toContain('Your next cards will be here when they are ready.');
-  expect(text()).not.toContain('back on the shelf');
+  expect(text()).toContain('Session complete. All caught up');
+  // Nothing was tapped to get here, so the way out is there at once.
+  expect(button('Back to deck')).toBeDefined();
   expect(rig.rate).not.toHaveBeenCalled();
 });
 

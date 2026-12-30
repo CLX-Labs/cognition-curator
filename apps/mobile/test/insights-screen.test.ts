@@ -21,7 +21,10 @@ vi.mock('expo-router', () => ({
     React.useEffect(() => (rig.focused ? callback() : undefined), [callback, rig.focused]),
   router: { back: vi.fn(), push: vi.fn() },
 }));
-vi.mock('react-native', () => ({ ActivityIndicator: () => React.createElement('spinner') }));
+vi.mock('react-native', () => ({
+  ActivityIndicator: () => React.createElement('spinner'),
+  View: ({ children }: { children: React.ReactNode }) => React.createElement('view', {}, children),
+}));
 vi.mock('../src/store', () => ({
   useStore: () => ({
     session: rig.owner ? { user: { id: rig.owner } } : null,
@@ -30,20 +33,17 @@ vi.mock('../src/store', () => ({
 }));
 vi.mock('../src/api', () => ({ api: { request: rig.request } }));
 vi.mock('../src/personal-insights', () => ({ personalInsights: vi.fn() }));
-vi.mock('../src/ui', () => ({
-  Screen: ({ children, ...props }: { children: React.ReactNode }) =>
-    React.createElement('screen', props, children),
-  Panel: ({ children }: { children: React.ReactNode }) =>
-    React.createElement('panel', {}, children),
+vi.mock('../src/ui', async () => ({
+  Screen: (await import('./native-doubles')).Screen,
   Text: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('text', props, children),
   Button: (props: object) => React.createElement('button', props),
-  Back: (props: object) => React.createElement('back', props),
   Empty: (props: object) => React.createElement('empty', props),
   colors: {},
   s: {},
 }));
 vi.mock('../src/insight-panels', () => ({
+  explainInsights: vi.fn(),
   InsightRange: (props: object) => React.createElement('range', props),
   InsightSummary: ({ insights }: { insights: RecallInsights }) => {
     rig.rendered.push(insights.cards[0]?.front ?? 'empty');
@@ -182,12 +182,7 @@ it('clears cached shared content on refresh, surfaces revocation and does not ca
   await mount();
   await act(async () => initial.resolve(report('Previously permitted history')));
   rig.rendered = [];
-  await act(async () =>
-    renderer!.root
-      .findAllByType('button')
-      .find((button) => button.props.title === 'Refresh shared insights')!
-      .props.onPress(),
-  );
+  await act(async () => renderer!.root.findByType('screen').props.refresh.run());
   expect(summaries()).toHaveLength(0);
   expect(rig.rendered).toEqual([]);
   await act(async () => refresh.reject(new Error('Detailed progress permission was removed.')));

@@ -11,11 +11,6 @@ const rig = vi.hoisted(() => ({
   push: vi.fn(),
   listener: null as null | ((owner: string) => void),
 }));
-vi.mock('react-native', () => ({
-  Pressable: ({ children }: { children: React.ReactNode }) =>
-    React.createElement('pressable', {}, children),
-  View: ({ children }: { children: React.ReactNode }) => React.createElement('view', {}, children),
-}));
 vi.mock('expo-router', () => ({ router: { push: rig.push } }));
 vi.mock('expo-router/react-navigation', () => ({ useIsFocused: () => rig.focused }));
 vi.mock('../src/polling', () => ({ useAppActive: () => rig.active }));
@@ -29,15 +24,12 @@ vi.mock('../src/tokens', () => ({
     };
   },
 }));
+vi.mock('../src/form', async () => (await import('./native-doubles')).form);
 vi.mock('../src/ui', () => ({
   Text: ({ children }: { children: React.ReactNode }) => React.createElement('text', {}, children),
-  Panel: ({ children }: { children: React.ReactNode }) =>
-    React.createElement('panel', {}, children),
-  Button: (props: object) => React.createElement('button', props),
-  Row: (props: object) => React.createElement('row', props),
   s: {},
 }));
-import TokenBalancePanel, { GenerationTokenNotice } from '../src/tokens-ui';
+import { GenerationTokenNotice, TokenRow } from '../src/tokens-ui';
 
 const wallet: TokenWallet = {
   available: 9,
@@ -77,20 +69,20 @@ async function mount(element: React.ReactElement) {
 const text = () => JSON.stringify(renderer?.toJSON());
 
 it('shows the authenticated available balance without periodic rerenders or polling', async () => {
-  const element = React.createElement(TokenBalancePanel);
+  const element = React.createElement(TokenRow);
   const view = await mount(element);
   expect(rig.fetch).toHaveBeenCalledExactlyOnceWith(rig.owner);
   expect(text()).toContain('9');
   await act(async () => view.update(element));
   expect(rig.fetch).toHaveBeenCalledTimes(1);
-  const manage = view.root.findAllByType('row').find((row) => row.props.label === 'Manage tokens')!;
+  const manage = view.root.findAllByType('button').find((row) => row.props.title === 'Tokens')!;
   await act(async () => manage.props.onPress());
   expect(rig.push).toHaveBeenCalledWith('/tokens');
 });
 
 it('hides the profile balance and token management while charging is disabled', async () => {
   rig.fetch.mockResolvedValueOnce({ ...wallet, enabled: false });
-  await mount(React.createElement(TokenBalancePanel));
+  await mount(React.createElement(TokenRow));
   expect(renderer!.toJSON()).toBeNull();
   expect(rig.push).not.toHaveBeenCalled();
 });
@@ -103,7 +95,7 @@ it('does not advertise tokens before availability is known or when its initial c
         fail = reject;
       }),
   );
-  await mount(React.createElement(TokenBalancePanel));
+  await mount(React.createElement(TokenRow));
   expect(renderer!.toJSON()).toBeNull();
   await act(async () => fail(new Error('offline')));
   expect(renderer!.toJSON()).toBeNull();
@@ -130,17 +122,17 @@ it('drops a late account response and never shows a previous owner’s credits',
         complete = resolve;
       }),
   );
-  const view = await mount(React.createElement(TokenBalancePanel));
+  const view = await mount(React.createElement(TokenRow));
   rig.owner = '00000000-0000-4000-8000-000000000002';
   rig.fetch.mockResolvedValueOnce({ ...wallet, available: 3, free: 3 });
-  await act(async () => view.update(React.createElement(TokenBalancePanel)));
+  await act(async () => view.update(React.createElement(TokenRow)));
   await act(async () => complete({ ...wallet, available: 999 }));
   expect(text()).toContain('3');
   expect(text()).not.toContain('999');
 });
 
 it('refreshes after an owner-specific purchase notification and ignores other owners', async () => {
-  await mount(React.createElement(TokenBalancePanel));
+  await mount(React.createElement(TokenRow));
   await act(async () => rig.listener?.('another-account'));
   expect(rig.fetch).toHaveBeenCalledTimes(1);
   rig.fetch.mockResolvedValueOnce({ ...wallet, available: 109, paid: 100 });
@@ -150,13 +142,13 @@ it('refreshes after an owner-specific purchase notification and ignores other ow
 });
 
 it('keeps the last balance visible offline and waits until foreground focus to refresh', async () => {
-  const view = await mount(React.createElement(TokenBalancePanel));
+  const view = await mount(React.createElement(TokenRow));
   rig.focused = false;
-  await act(async () => view.update(React.createElement(TokenBalancePanel)));
+  await act(async () => view.update(React.createElement(TokenRow)));
   expect(rig.fetch).toHaveBeenCalledTimes(1);
   rig.fetch.mockRejectedValueOnce(new Error('offline'));
   rig.focused = true;
-  await act(async () => view.update(React.createElement(TokenBalancePanel)));
+  await act(async () => view.update(React.createElement(TokenRow)));
   expect(text()).toContain('9');
   expect(text()).toContain('Connect to see your current balance');
 });

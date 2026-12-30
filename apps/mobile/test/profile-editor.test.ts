@@ -7,6 +7,7 @@ const rig = vi.hoisted(() => ({
   profile: null as Profile | null,
   save: vi.fn<(patch: ProfileUpdate) => Promise<void>>(),
   pick: vi.fn<() => Promise<string | null>>(),
+  back: vi.fn(),
 }));
 vi.mock('../src/profile', () => ({
   useProfile: () => ({
@@ -21,20 +22,19 @@ vi.mock('../src/profile-photo', () => ({ chooseProfilePhoto: () => rig.pick() })
 vi.mock('../src/avatar', () => ({
   default: (props: unknown) => React.createElement('avatar', props),
 }));
-vi.mock('expo-router', () => ({ useFocusEffect: () => {} }));
+vi.mock('expo-router', () => ({ router: { back: rig.back }, useFocusEffect: () => {} }));
 vi.mock('react-native', () => ({
   View: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('view', props, children),
   Pressable: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('pressable', props, children),
 }));
+vi.mock('../src/form', async () => (await import('./native-doubles')).form);
 vi.mock('../src/ui', () => ({
   colors: {},
   s: {},
   Text: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('text', props, children),
-  Button: (props: unknown) => React.createElement('button', props),
-  Field: (props: unknown) => React.createElement('field', props),
 }));
 import ProfileEditor from '../src/profile-editor';
 const photo = 'data:image/jpeg;base64,/9j/2Q==';
@@ -50,15 +50,17 @@ const text = () =>
 async function press(title: string) {
   await act(async () => button(title).props.onPress());
 }
+/** The editor is its own sheet: opening it again starts from the saved profile. */
 async function edit() {
   await act(async () => {
-    renderer = create(React.createElement(ProfileEditor, { email: null }));
+    renderer?.unmount();
+    renderer = create(React.createElement(ProfileEditor));
   });
-  await press('Edit profile');
 }
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   rig.profile = { id: '00000000-0000-4000-8000-000000000001', name: 'Nico', photoDataUrl: null };
+  rig.back.mockReset();
   rig.save.mockReset().mockResolvedValue(undefined);
   rig.pick.mockReset().mockResolvedValue(photo);
 });
@@ -73,11 +75,14 @@ it('trims and saves the name without sending an untouched photo, and Cancel disc
   await act(async () => field().props.onChangeText('  Nicholas  '));
   await press('Save profile');
   expect(rig.save).toHaveBeenCalledExactlyOnceWith({ name: 'Nicholas' });
-  await press('Edit profile');
+  expect(rig.back).toHaveBeenCalledTimes(1);
+  await edit();
   await act(async () => field().props.onChangeText('Cancelled'));
   await press('Cancel');
+  expect(rig.back).toHaveBeenCalledTimes(2);
   expect(rig.save).toHaveBeenCalledTimes(1);
-  expect(text()).toContain('Nico');
+  await edit();
+  expect(field().props.value).toBe('Nico');
 });
 
 it('previews a picked photo, saves it only on Save, and supports removing it', async () => {
@@ -88,8 +93,7 @@ it('previews a picked photo, saves it only on Save, and supports removing it', a
   await press('Save profile');
   expect(rig.save).toHaveBeenLastCalledWith({ photoDataUrl: photo });
   rig.profile = { ...rig.profile!, photoDataUrl: photo };
-  await act(async () => renderer!.update(React.createElement(ProfileEditor, { email: null })));
-  await press('Edit profile');
+  await edit();
   await press('Remove photo');
   expect(renderer!.root.findByType('avatar').props.photoDataUrl).toBeNull();
   await press('Save profile');
@@ -140,7 +144,7 @@ it('keeps the editing baseline when another device refreshes the name while choo
   await edit();
   await press('Choose photo');
   rig.profile = { ...rig.profile!, name: 'Changed on another device' };
-  await act(async () => renderer!.update(React.createElement(ProfileEditor, { email: null })));
+  await act(async () => renderer!.update(React.createElement(ProfileEditor)));
   expect(field().props.value).toBe('Nico');
   await press('Save profile');
   expect(rig.save).toHaveBeenCalledExactlyOnceWith({ photoDataUrl: photo });

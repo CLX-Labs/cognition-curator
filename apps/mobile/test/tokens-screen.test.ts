@@ -41,14 +41,9 @@ vi.mock('../src/token-purchases', () => ({
   purchaseGenerationTokens: rig.purchase,
   restoreGenerationTokens: rig.restore,
 }));
+vi.mock('../src/form', async () => (await import('./native-doubles')).form);
 vi.mock('../src/ui', () => ({
   Text: ({ children }: { children: React.ReactNode }) => React.createElement('text', {}, children),
-  Screen: ({ children }: { children: React.ReactNode }) =>
-    React.createElement('screen', {}, children),
-  Panel: ({ children }: { children: React.ReactNode }) =>
-    React.createElement('panel', {}, children),
-  Button: (props: object) => React.createElement('button', props),
-  Back: () => null,
   fonts: {},
   s: {},
 }));
@@ -149,8 +144,7 @@ it('keeps a direct token link free of offers while availability loads or cannot 
 
 it('uses the localized StoreKit price and keeps the displayed allowance at 100 tokens', async () => {
   await mount();
-  expect(content()).toContain('€3,99 / month');
-  expect(content()).toContain('100 tokens');
+  expect(content()).toContain('100 tokens €3,99 / month');
   expect(button('Subscribe · €3,99 / month')).toBeDefined();
   expect(content()).not.toContain('$3.99');
   await press('Subscribe · €3,99 / month');

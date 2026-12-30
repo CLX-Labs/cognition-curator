@@ -17,17 +17,27 @@ const rig = vi.hoisted(() => ({
   request: vi.fn(),
   alert: vi.fn(),
   dismissTo: vi.fn(),
+  push: vi.fn(),
   focused: true,
   active: true,
 }));
-vi.mock('react-native', () => ({
-  Text: ({ children }: { children: React.ReactNode }) => React.createElement('text', {}, children),
-  View: ({ children }: { children: React.ReactNode }) => React.createElement('view', {}, children),
-  Pressable: ({ children, ...props }: { children: React.ReactNode }) =>
-    React.createElement('pressable', props, children),
-  ActivityIndicator: () => React.createElement('spinner'),
-  Alert: { alert: rig.alert },
-}));
+vi.mock('react-native', () => {
+  const host =
+    (name: string) =>
+    ({ children, ...props }: { children?: React.ReactNode }) =>
+      React.createElement(name, props, children);
+  return {
+    Text: host('text'),
+    View: host('view'),
+    ScrollView: host('scroll'),
+    Pressable: host('pressable'),
+    TextInput: host('topic'),
+    ActivityIndicator: host('spinner'),
+    Animated: { View: host('view') },
+    StyleSheet: { create: <T>(styles: T) => styles },
+    Alert: { alert: rig.alert },
+  };
+});
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => rig.params,
   router: {
@@ -35,7 +45,7 @@ vi.mock('expo-router', () => ({
       rig.params = { ...rig.params, ...next };
     },
     dismissTo: rig.dismissTo,
-    push: vi.fn(),
+    push: rig.push,
   },
 }));
 vi.mock('expo-router/react-navigation', () => ({ useIsFocused: () => rig.focused }));
@@ -59,40 +69,40 @@ vi.mock('../src/deck-cover', () => ({
   DeckCover: (props: object) => React.createElement('deck-cover', props),
   useDeckPhoto: () => ({ photo: null, onError: () => {} }),
 }));
-vi.mock('../src/motion', () => {
-  const plain = ({ children }: { children?: React.ReactNode }) => children;
-  return { PopWhen: plain };
-});
+vi.mock('../src/motion', () => ({
+  PopWhen: ({ children }: { children?: React.ReactNode }) => children,
+  nativeDriver: false,
+}));
+vi.mock('../src/use-reduced-motion', () => ({ useReducedMotion: () => true }));
+vi.mock('../src/keyboard-area', () => ({
+  KeyboardArea: ({ children }: { children(open: boolean): React.ReactNode }) => children(false),
+}));
 vi.mock('../src/landing-shelf', () => ({ default: () => null }));
 vi.mock('../src/icon', () => ({ Icon: () => null }));
 vi.mock('../src/cover-editor', () => ({ CoverEditor: () => null }));
-vi.mock('../src/sheet', () => ({ Sheet: () => null }));
+vi.mock('../src/sheet', () => ({
+  Sheet: ({ open, children, footer }: Record<string, any>) =>
+    open ? React.createElement('sheet', {}, children, footer) : null,
+}));
+vi.mock('../src/create-stages', () => ({
+  DealingCards: () => null,
+  Stage: ({ title, detail, children }: Record<string, any>) =>
+    React.createElement('stage', {}, title, detail, children),
+}));
+vi.mock('../src/form', async () => (await import('./native-doubles')).form);
 vi.mock('../src/tokens-ui', () => ({
   GenerationTokenNotice: () => null,
-  TokenCount: () => null,
   useTokenWallet: () => ({ wallet: null }),
 }));
-vi.mock('../src/ui', () => ({
+vi.mock('../src/ui', async () => ({
+  Screen: (await import('./native-doubles')).Screen,
   Text: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('text', props, children),
-  Screen: ({
-    children,
-    footer,
-    title,
-  }: {
-    children: React.ReactNode;
-    footer: React.ReactNode;
-    title: string;
-  }) =>
-    React.createElement('screen', { title }, children, React.createElement('footer', {}, footer)),
-  Panel: ({ children }: { children: React.ReactNode }) =>
-    React.createElement('panel', {}, children),
   Button: (props: object) => React.createElement('button', props),
-  Back: (props: object) => React.createElement('back', props),
+  IconButton: ({ label, ...props }: { label: string }) =>
+    React.createElement('button', { title: label, ...props }),
+  MenuButton: (props: object) => React.createElement('menu', props),
   Field: (props: object) => React.createElement('field', props),
-  TopicInput: (props: object) => React.createElement('topic', props),
-  Choices: (props: object) => React.createElement('choices', props),
-  RadioRow: (props: object) => React.createElement('radio', props),
   colors: {},
   fonts: {},
   s: {},
@@ -160,6 +170,8 @@ function answerWorkflow(): GenerationWorkflow {
 function button(title: string) {
   return renderer!.root.findAllByType('button').find((node) => node.props.title === title)!;
 }
+const menu = (label: string) =>
+  renderer!.root.findAllByType('menu').find((node) => node.props.label === label);
 async function press(title: string) {
   expect(button(title)).toBeDefined();
   await act(async () => {
@@ -241,7 +253,7 @@ it('opens the explicit deck with its topic prefilled and starts one saved reques
   rig.request.mockResolvedValue(generated);
   await mount();
   expect(renderer!.root.findByType('topic').props.value).toBe('Biology');
-  expect(content()).toMatch(/Adding cards to .*Biology/);
+  expect(menu('Save to: Biology')).toBeDefined();
   await press('Suggest 5 cards');
   const body = rig.request.mock.calls[0]![1].body;
   expect(body).toMatchObject({ deckId: decks[0]!.id, count: 5 });
@@ -250,9 +262,7 @@ it('opens the explicit deck with its topic prefilled and starts one saved reques
   expect(saved!.topic).toBe('Biology');
   expect(saved!.request.operationId).toBe(body.operationId);
   expect(renderer!.root.findAllByType('topic')).toHaveLength(0);
-  expect(renderer!.root.findByType('footer').findByType('button').props.title).toBe(
-    'Add 5 cards to deck',
-  );
+  expect(button('Add 5 cards to deck')).toBeDefined();
 });
 
 it('starts a new deck from a starter topic and saves the cover that was on screen', async () => {
@@ -260,11 +270,45 @@ it('starts a new deck from a starter topic and saves the cover that was on scree
   rig.request.mockImplementation(async (_path, options) => job(options.body.deckId));
   await mount();
   expect(renderer!.root.findByType('topic').props.value).toBe('Coffee basics');
-  const preview = renderer!.root.findByType('deck-cover').props.deck;
+  // The cover's own colour, behind the topic being typed.
+  const poster = renderer!.root.findByType('topic').parent!.parent!;
+  const ground = Object.assign({}, ...[poster.props.style].flat()).backgroundColor;
   await press('Suggest 5 cards');
   const saved = await rig.repo!.getState<GenerationWorkflow>('generation');
-  expect(saved!.newDeck).toMatchObject({ id: preview.id, name: 'Coffee basics', icon: '📚' });
-  expect(coverFor(saved!.newDeck!)).toEqual(coverFor(preview));
+  expect(saved!.newDeck).toMatchObject({ name: 'Coffee basics', icon: '📚' });
+  expect(coverFor(saved!.newDeck!).palette.ground).toBe(ground);
+});
+
+it('starts the next topic in a new deck after a run that added to an existing one', async () => {
+  const saved = { ...workflow(job(decks[0]!.id)), accepted: true };
+  await rig.repo!.setState('generation', saved);
+  rig.params = {};
+  await mount();
+  await press('New topic');
+  expect(menu('Save to: new deck')).toBeDefined();
+  await act(async () => renderer!.root.findByType('topic').props.onChangeText('Bird calls'));
+  rig.request.mockImplementation(async (_path, options) => job(options.body.deckId));
+  await press('Suggest 5 cards');
+  const next = (await rig.repo!.getState<GenerationWorkflow>('generation'))!;
+  expect(next.newDeck).toMatchObject({ name: 'Bird calls' });
+  expect(decks.map((deck) => deck.id)).not.toContain(next.request.deckId);
+  expect(next.request.prompt).not.toContain(card.front);
+});
+
+it('asks for AI permission before anything is sent, then carries on with the same topic', async () => {
+  await saveAIConsent(rig.repo!, false);
+  rig.request.mockImplementation(async (_path, options) => job(options.body.deckId));
+  await mount();
+  await press('Suggest 5 cards');
+  expect(rig.request).not.toHaveBeenCalled();
+  expect(content()).toContain('sends your question or deck title');
+  await press('Not now');
+  expect(content()).not.toContain('sends your question or deck title');
+  await press('Suggest 5 cards');
+  await press('Allow sharing with Anthropic');
+  await act(async () => {});
+  expect(rig.request).toHaveBeenCalledOnce();
+  expect(rig.request.mock.calls[0]![1].body.deckId).toBe(decks[0]!.id);
 });
 
 it('never overwrites another deck’s saved suggestions until the learner chooses to set aside and switch', async () => {
@@ -302,12 +346,7 @@ it('preserves the reviewed selection and exact acceptance receipt across a lost 
   await act(async () => {
     check.props.onPress();
   });
-  await act(async () => {
-    renderer!.root
-      .findAllByType('button')
-      .find((node) => node.props.title === 'Edit card')!
-      .props.onPress();
-  });
+  await press('Edit card 1');
   await act(async () => {
     renderer!.root
       .findAllByType('field')
@@ -385,7 +424,7 @@ it('keeps an interrupted answer request blocking the editor until exact retry co
     );
   });
   rig.request.mockRejectedValueOnce(new Error('Offline'));
-  await press('Generate answer');
+  await press('Suggest');
   const body = rig.request.mock.calls[0]![1].body;
   expect(body.mode).toBe('answer');
   const key = 'answer:' + decks[0]!.id + ':new';
@@ -677,7 +716,7 @@ it('keeps checking a queued job after unchanged responses until saved suggestion
   await rig.repo!.setState('generation', { ...workflow(queued), drafts: {}, selectedIds: [] });
   rig.request.mockResolvedValueOnce(queued).mockResolvedValueOnce(generated);
   await mount();
-  expect(content()).toContain('Your cards are in the queue');
+  expect(content()).toContain('In the queue');
   for (let i = 0; i < 2; i++)
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2500);

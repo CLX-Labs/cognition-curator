@@ -187,14 +187,17 @@ function Outcome({
   );
 }
 
+/** How far each card of a stack leans, from the front one back. */
+const LEAN = [0, 13, -13];
+
 /** The cards due on one day: a small stack in their decks' colours, with how many on top. */
 function ReturningCards({ count, decks }: { count: number; decks: Deck[] }) {
   const covers = decks.length ? decks.map((deck) => coverFor(deck).palette) : [palettes.stone];
-  const layers = Math.min(count, 3);
+  const layers = Math.min(count, LEAN.length);
   return (
     <View style={styles.stack}>
       {Array.from({ length: layers }, (_, index) => {
-        // Drawn from the back, each one leaning a little less than the last.
+        // Drawn from the back: one leans out to the left, one to the right, the count on top.
         const behind = layers - 1 - index;
         const palette = covers[behind % covers.length]!;
         return (
@@ -204,7 +207,7 @@ function ReturningCards({ count, decks }: { count: number; decks: Deck[] }) {
               styles.card,
               {
                 backgroundColor: palette.ground,
-                transform: [{ rotate: behind * (behind % 2 ? 9 : -5) + 'deg' }],
+                transform: [{ translateX: LEAN[behind]! * 0.55 }, { rotate: LEAN[behind] + 'deg' }],
               },
             ]}
           >

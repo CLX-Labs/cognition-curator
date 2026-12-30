@@ -48,12 +48,19 @@ export function Compose({
   const inner = width - pad * 2;
   // The keyboard takes the drawing's place on short screens.
   const art = height > 230 ? Math.round(inner * 0.86) : 0;
-  const shown = prompt || idea;
+  const suggestion = newDeck ? idea : (destination?.name ?? '');
+  const shown = prompt || suggestion;
   const title = fitPoster(
     shown,
     { width: inner - 4, height: height - pad * 2 - art * 0.6 },
     { max: width * 0.22, min: 22 },
   );
+  const topic = {
+    fontFamily: fonts.poster,
+    fontSize: title.size,
+    lineHeight: title.lineHeight,
+    color: cover.palette.text,
+  };
   return (
     <View style={[{ flex: 1 }, typing && { gap: 18, paddingBottom: 12 }]}>
       <View
@@ -68,6 +75,20 @@ export function Compose({
             { width, height, padding: pad, backgroundColor: cover.palette.ground },
           ]}
         >
+          {/* Not the input's own placeholder, which stays where the first one was laid out. */}
+          {!prompt && (
+            <Text
+              allowFontScaling={false}
+              accessible={false}
+              pointerEvents="none"
+              style={[
+                topic,
+                { position: 'absolute', top: pad, left: pad, width: inner, opacity: 0.5 },
+              ]}
+            >
+              {suggestion}
+            </Text>
+          )}
           <TextInput
             ref={input}
             multiline
@@ -82,20 +103,10 @@ export function Compose({
             value={prompt}
             editable={!busy}
             onChangeText={flow.setPrompt}
-            placeholder={newDeck ? idea : destination?.name}
-            placeholderTextColor={cover.palette.text + '80'}
             selectionColor={cover.palette.mark}
             maxLength={newDeck ? 200 : 20000}
             allowFontScaling={false}
-            style={{
-              flex: 1,
-              padding: 0,
-              fontFamily: fonts.poster,
-              fontSize: title.size,
-              lineHeight: title.lineHeight,
-              color: cover.palette.text,
-              textAlignVertical: 'top',
-            }}
+            style={[topic, { flex: 1, padding: 0, textAlignVertical: 'top' }]}
           />
           {art > 0 && <CoverArt cover={cover} width={art} style={{ alignSelf: 'center' }} />}
           {newDeck && (
@@ -151,7 +162,10 @@ export function Compose({
           flow.generate();
         }}
       />
-      <Text style={[s.caption, styles.note, typing && { display: 'none' }]}>
+      <Text
+        maxFontSizeMultiplier={1.5}
+        style={[s.caption, styles.note, typing && { display: 'none' }]}
+      >
         AI can make mistakes. You choose what to keep.
         {flow.wallet?.enabled ? ' 1 token if you keep any.' : ''}
       </Text>
@@ -178,6 +192,7 @@ const styles = StyleSheet.create({
   },
   choices: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 10,
     paddingTop: 22,

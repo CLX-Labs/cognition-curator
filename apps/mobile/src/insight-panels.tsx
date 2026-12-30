@@ -90,7 +90,7 @@ export function InsightSummary({
       },
     ];
   return (
-    <View style={[{ gap: 18 }, fill && { flex: 1 }]}>
+    <View style={[{ gap: 18 }, fill && { flex: 1, justifyContent: 'space-evenly' }]}>
       <View
         accessible
         accessibilityLabel={
@@ -99,7 +99,10 @@ export function InsightSummary({
             : `${rate}% recall, as you rated it. ${summary.rememberedCount} remembered of ${summary.reviewCount}. ${trendLabel(summary.trend)}`
         }
         onLayout={({ nativeEvent }) => setRing(nativeEvent.layout.height)}
-        style={[styles.ring, fill && { flex: 1.5, height: undefined, minHeight: 104 }]}
+        style={[
+          styles.ring,
+          fill && { flex: 1.5, height: undefined, minHeight: 104, maxHeight: 280 },
+        ]}
       >
         <Host ignoreSafeArea="all" style={StyleSheet.absoluteFill} pointerEvents="none">
           <Chart

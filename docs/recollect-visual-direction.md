@@ -44,6 +44,7 @@ The app follows the system. **You → Appearance** can hold it on Light or Dark;
 - **The dark page is black.** It uses the system background, so sheets come up in the system's raised gray and match the forms beside them.
 - **Text and fills differ.** `accent` and `danger` are for words, symbols and lines, and turn lighter in the dark. `accentFill` and `dangerFill` sit under white text (`onFill`) and stay deep. A surface filled with `ink` turns light, so its text is `onInk`, never white.
 - **Covers do not change.** What is printed on a deck's colour uses the fixed `ink` and `white` from `covers.ts`. In the dark a hairline (`coverEdge`) keeps deep greens and violets apart from the page, where a shadow cannot.
+- **Controls on a pale deck stay legible in the dark.** Round buttons on it keep light glass. The navigation bar's symbols are ink while the deck's colour is behind them, and the system's once the page has scrolled up.
 - **The review answer follows the appearance.** The question keeps the deck's colour, and the answer sheet and its controls are white or black.
 - **The session finish is ink in both.**
 

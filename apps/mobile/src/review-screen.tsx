@@ -1,5 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StatusBar, View } from 'react-native';
+import {
+  AppState,
+  Pressable,
+  StatusBar,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { previewIntervals } from '@recollect/scheduler';
 import {
@@ -9,12 +17,28 @@ import {
 } from '@recollect/contracts';
 import { useStore } from './store';
 import { activeDeck, dueCards, type LocalSnapshot } from './repository';
-import { Back, Button, Panel, Screen, Text, colors, reportError, s } from './ui';
+import {
+  Button,
+  IconButton,
+  Row,
+  Screen,
+  SyncNotice,
+  Text,
+  colors,
+  fonts,
+  reportError,
+  s,
+} from './ui';
+import { gutter } from './brand';
+import { coverFor, palettes, type Cover } from './covers';
+import { CoverArt } from './deck-cover';
+import { plural } from './forecast';
+import { Icon, type IconName } from './icon';
+import { Sheet } from './sheet';
 import ReviewCard from './review-card';
 import { createReviewHaptics } from './review-haptics';
 import { ReviewFeedbackCue, type ReviewFeedback } from './review-feedback';
 import { ReviewReadingSheet } from './review-reading-sheet';
-import { BrandPattern } from './brand-patterns';
 
 type ReviewParams = {
   deckId?: string;
@@ -23,7 +47,8 @@ type ReviewParams = {
   cardId?: string;
   id?: string;
 };
-type ReadingSection = 'card' | 'hint' | 'context';
+/** `options` is the menu in front of the card; the rest open the reader. */
+type ReadingSection = 'card' | 'hint' | 'context' | 'options';
 function inScope(data: LocalSnapshot, deckId: string, params: ReviewParams) {
   return (
     (!params.deckId || params.deckId === deckId) &&
@@ -51,9 +76,9 @@ function eligibleCard(
     : undefined;
 }
 function duration(seconds: number) {
-  if (seconds < 3600) return Math.round(seconds / 60) + 'm';
-  if (seconds < 86400) return Math.round(seconds / 3600) + 'h';
-  return Math.round(seconds / 86400) + 'd';
+  if (seconds < 3600) return plural(Math.round(seconds / 60), 'minute');
+  if (seconds < 86400) return plural(Math.round(seconds / 3600), 'hour');
+  return plural(Math.round(seconds / 86400), 'day');
 }
 
 export default function ReviewScreen() {
@@ -113,6 +138,9 @@ function ReviewSession({ params }: { params: ReviewParams }) {
   const saving = useRef(false);
   const leaving = useRef(false);
   const started = useRef(Date.now());
+  const lastCover = useRef<Cover | null>(null);
+  const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const latestData = useRef(data);
   latestData.current = data;
   const savingCard = useRef<string | null>(null);
@@ -226,12 +254,32 @@ function ReviewSession({ params }: { params: ReviewParams }) {
     }
   }
 
-  function openReading(section: 'card' | 'hint' | 'context') {
+  function openReading(section: ReadingSection) {
     if (!active.current || !focused.current || saving.current || leaving.current || busy || reading)
       return;
     if (section === 'hint') haptics.reveal();
     else haptics.cancel();
     setReading(section);
+  }
+
+  function openFromOptions(section: ReadingSection) {
+    if (section === 'hint') haptics.reveal();
+    setReading(section);
+  }
+  function flip() {
+    if (
+      !card ||
+      !active.current ||
+      !focused.current ||
+      saving.current ||
+      leaving.current ||
+      busy ||
+      reading
+    )
+      return;
+    if (!revealed) haptics.reveal();
+    else haptics.cancel();
+    setRevealedCard(revealed ? null : card.id);
   }
 
   function manageCard() {
@@ -252,18 +300,17 @@ function ReviewSession({ params }: { params: ReviewParams }) {
     router.replace({ pathname: '/cards/[id]', params: { id: card.id } });
   }
 
-  if (!card)
+  if (!card) {
+    const scoped = data.decks.find((deck) => deck.id === params.deckId);
+    const cover = lastCover.current ?? (scoped ? coverFor(scoped) : null);
+    const palette = cover?.palette ?? palettes.green;
     return (
       <Screen
+        full
+        cover={palette}
         syncFeedback="errors"
         title={reviewed ? 'Nicely done.' : 'All caught up.'}
-        eyebrow={practice ? 'PRACTICE COMPLETE' : 'SESSION COMPLETE'}
-        action={<BrandPattern variant="orbit" width={56} height={56} />}
-        subtitle={
-          reviewed
-            ? 'A little practice, a lasting memory.'
-            : 'Your next cards will be here when they are ready.'
-        }
+        eyebrow={practice ? 'Practice complete' : 'Session complete'}
         footer={
           <>
             <Button
@@ -274,6 +321,7 @@ function ReviewSession({ params }: { params: ReviewParams }) {
                     ? 'Back to category'
                     : 'Back to today'
               }
+              variant="inverse"
               onPress={() =>
                 params.deckId
                   ? router.dismissTo({ pathname: '/decks/[id]', params: { id: params.deckId } })
@@ -285,39 +333,58 @@ function ReviewSession({ params }: { params: ReviewParams }) {
                     : router.dismissTo('/')
               }
             />
+            {!reviewed && data.cards.some((item) => inScope(data, item.deckId, params)) && (
+              <Button
+                title="Practice all cards"
+                variant="ghost"
+                color={palette.text}
+                onPress={() =>
+                  router.replace({
+                    pathname: '/review',
+                    params: {
+                      practice: 'true',
+                      ...(params.deckId ? { deckId: params.deckId } : {}),
+                      ...(params.categoryId ? { categoryId: params.categoryId } : {}),
+                    },
+                  })
+                }
+              />
+            )}
             <ReviewFeedbackCue feedback={feedback} />
           </>
         }
       >
-        <Panel tint>
-          <Text style={[s.metric, { fontSize: 72 }]}>{reviewed}</Text>
-          <Text style={s.body}>
-            {practice
-              ? 'cards practiced. Your next review dates are saved.'
-              : 'cards reviewed. Your next review dates are saved.'}
+        <View>
+          <Text
+            allowFontScaling={false}
+            style={{
+              fontFamily: fonts.poster,
+              fontSize: 168,
+              lineHeight: 172,
+              color: palette.text,
+            }}
+          >
+            {reviewed}
           </Text>
-        </Panel>
-        <Text style={s.editorial}>A little more stays.</Text>
-        {!reviewed && data.cards.some((item) => inScope(data, item.deckId, params)) && (
-          <Button
-            title="Practice all cards"
-            variant="secondary"
-            onPress={() =>
-              router.replace({
-                pathname: '/review',
-                params: {
-                  practice: 'true',
-                  ...(params.deckId ? { deckId: params.deckId } : {}),
-                  ...(params.categoryId ? { categoryId: params.categoryId } : {}),
-                },
-              })
-            }
-          />
+          <Text style={{ fontSize: 20, lineHeight: 28, fontWeight: '500', color: palette.text }}>
+            {!reviewed
+              ? 'Your next cards will be here when they are ready.'
+              : (reviewed === 1 ? 'card ' : 'cards ') +
+                (practice ? 'practiced' : 'reviewed') +
+                '. Your next review dates are saved.'}
+          </Text>
+        </View>
+        {cover && (
+          <CoverArt cover={cover} width={280} style={{ alignSelf: 'center', marginTop: 24 }} />
         )}
       </Screen>
     );
+  }
 
   const deck = data.decks.find((d) => d.id === card.deckId);
+  const cover = coverFor(deck ?? { id: card.deckId, name: '' });
+  lastCover.current = cover;
+  const { palette } = cover;
   const intervals = previewIntervals(
     card.schedule,
     new Date(
@@ -326,146 +393,275 @@ function ReviewSession({ params }: { params: ReviewParams }) {
     undefined,
     effectiveReviewCadence(data.reviewSettings, card.deckId),
   );
+  const mode = practice
+    ? 'Free practice'
+    : params.categoryId
+      ? (data.reviewSettings?.categories.find((category) => category.id === params.categoryId)
+          ?.name ?? 'Uncategorized') + ' review'
+      : 'Daily review';
+  const blocked = busy || !!reading;
+  const controls = {
+    minHeight: 122 * Math.min(1.5, Math.max(1, fontScale)) + insets.bottom,
+    paddingBottom: insets.bottom + 8,
+  };
   return (
-    <Screen
-      scrollable={false}
-      syncFeedback="errors"
-      title={deck?.name ?? 'Your review'}
-      appearance="focus"
-      eyebrow={
-        practice
-          ? 'FREE PRACTICE'
-          : params.categoryId
-            ? (data.reviewSettings?.categories.find((category) => category.id === params.categoryId)
-                ?.name ?? 'Uncategorized') + ' / REVIEW'
-            : 'DAILY REVIEW'
-      }
-      subtitle={
-        practice
-          ? specific && Date.parse(card.schedule.dueAt) > Date.now()
-            ? 'Practice · Next scheduled review ' +
-              new Date(card.schedule.dueAt).toLocaleDateString()
-            : 'Practice includes cards that are not due yet.'
-          : undefined
-      }
-      leading={
-        <View style={s.between}>
-          <Back label="Finish later" color={colors.paper} />
-          <Text style={[s.eyebrow, { color: colors.paper, marginBottom: 0 }]}>
-            {String(reviewed + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-          </Text>
-        </View>
-      }
-      footer={
-        <>
-          <View style={s.row}>
-            <View style={{ flex: 1 }}>
-              <Button
-                title="← Not sure"
-                size="compact"
-                variant="secondary"
-                disabled={busy || !!reading}
-                onPress={() => void answer(false)}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button
-                title="I remember →"
-                size="compact"
-                variant="highlight"
-                disabled={busy || !!reading}
-                onPress={() => void answer(true)}
-              />
-            </View>
-          </View>
-          <Text style={[s.caption, { textAlign: 'center', color: colors.paper }]}>
-            {'Not sure: ' +
-              duration(intervals.again) +
-              ' · Remembered: ' +
-              duration(intervals.good)}
-          </Text>
-          <ReviewFeedbackCue feedback={feedback} />
-        </>
-      }
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: palette.ground }}
+      edges={['top', 'left', 'right']}
     >
-      <StatusBar barStyle="light-content" />
-      <View
-        accessibilityRole="progressbar"
-        accessibilityValue={{ min: 0, max: total, now: reviewed }}
-        accessibilityLabel="Cards reviewed"
-        style={{ height: 3, backgroundColor: '#FFFFFF40' }}
-      >
-        <View
-          style={{
-            height: 3,
-            backgroundColor: colors.yellow,
-            width: `${(reviewed / total) * 100}%`,
-          }}
-        />
+      <StatusBar barStyle={palette.text === colors.onInk ? 'light-content' : 'dark-content'} />
+      <View style={styles.top}>
+        <SessionProgress reviewed={reviewed} total={total} color={palette.text} />
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={[s.label, { fontSize: 16.5, color: palette.text }]}>
+              {deck?.name ?? 'Your review'}
+            </Text>
+            <Text numberOfLines={1} style={[s.caption, { color: palette.text }]}>
+              {mode}
+            </Text>
+          </View>
+          <IconButton
+            icon="more"
+            label="Card options"
+            color={palette.text}
+            disabled={blocked}
+            onPress={() => openReading('options')}
+          />
+          <IconButton
+            icon="close"
+            label="Finish later"
+            size={26}
+            color={palette.text}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          />
+        </View>
+        {practice && !revealed && (
+          <Text style={[s.caption, styles.note, { color: palette.text }]}>
+            {specific && Date.parse(card.schedule.dueAt) > Date.now()
+              ? 'Next scheduled review ' + new Date(card.schedule.dueAt).toLocaleDateString()
+              : 'Practice includes cards that are not due yet.'}
+          </Text>
+        )}
+        <View style={styles.notice}>
+          <SyncNotice feedback="errors" />
+        </View>
       </View>
       <ReviewCard
         key={card.id}
         card={card}
+        cover={cover}
+        photo={deck?.imageDataUrl}
         revealed={revealed}
-        disabled={busy || !!reading}
-        onFlip={() => {
-          if (
-            !active.current ||
-            !focused.current ||
-            saving.current ||
-            leaving.current ||
-            busy ||
-            reading
-          )
-            return;
-          if (!revealed) haptics.reveal();
-          else haptics.cancel();
-          setRevealedCard(revealed ? null : card.id);
-        }}
+        disabled={blocked}
+        onFlip={flip}
         onAnswer={(remembered) => void answer(remembered)}
+        onRead={() => openReading('card')}
+        onContext={() => openReading('context')}
       />
-      <View style={[s.row, { justifyContent: 'space-between', marginBottom: 36 }]}>
-        <View style={{ flex: 1 }}>
-          <Button
-            title="Read in full"
-            variant="secondary"
-            size="compact"
-            disabled={busy}
-            onPress={() => openReading('card')}
+      <View testID="review-controls">
+        {revealed ? (
+          <View style={{ flexDirection: 'row' }}>
+            <RatingArea
+              title="Not sure"
+              detail={'Back in ' + duration(intervals.again)}
+              icon="again"
+              disabled={blocked}
+              style={controls}
+              onPress={() => void answer(false)}
+            />
+            <RatingArea
+              title="I remember"
+              detail={'Back in ' + duration(intervals.good)}
+              icon="check"
+              solid
+              disabled={blocked}
+              style={controls}
+              onPress={() => void answer(true)}
+            />
+          </View>
+        ) : (
+          <View style={[styles.reveal, controls, { backgroundColor: palette.deep }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Show the answer"
+              accessibilityState={{ disabled: blocked }}
+              disabled={blocked}
+              onPress={flip}
+              style={styles.revealAction}
+            >
+              <Text style={[styles.revealText, { color: palette.text }]}>Tap for the answer</Text>
+            </Pressable>
+            <IconButton
+              icon="expand"
+              label="Read in full"
+              size={22}
+              color={palette.text}
+              disabled={blocked}
+              onPress={() => openReading('card')}
+            />
+            {!!card.hint && (
+              <Button
+                title="Hint"
+                icon="hint"
+                variant="inverse"
+                size="compact"
+                disabled={blocked}
+                onPress={() => openReading('hint')}
+              />
+            )}
+          </View>
+        )}
+        <ReviewFeedbackCue feedback={feedback} />
+      </View>
+      <Sheet open={reading === 'options'} title="This card" onClose={() => setReading(null)}>
+        <View style={s.list}>
+          <Row icon="expand" title="Read in full" onPress={() => openFromOptions('card')} />
+          {!revealed && !!card.hint && (
+            <Row icon="hint" title="Show a hint" onPress={() => openFromOptions('hint')} />
+          )}
+          {revealed && !!card.explanation && (
+            <Row icon="library" title="More context" onPress={() => openFromOptions('context')} />
+          )}
+          <Row
+            icon="pencil"
+            title="Edit or delete card"
+            detail="Leaves the review. Cards you rated are saved."
+            onPress={manageCard}
           />
         </View>
-        {!revealed && !!card.hint && (
-          <View style={{ flex: 1 }}>
-            <Button
-              title="Show a hint"
-              variant="secondary"
-              size="compact"
-              disabled={busy}
-              onPress={() => openReading('hint')}
-            />
-          </View>
-        )}
-        {revealed && !!card.explanation && (
-          <View style={{ flex: 1 }}>
-            <Button
-              title="More context"
-              variant="secondary"
-              size="compact"
-              disabled={busy}
-              onPress={() => openReading('context')}
-            />
-          </View>
-        )}
-      </View>
-      {reading && (
+      </Sheet>
+      {reading && reading !== 'options' && (
         <ReviewReadingSheet
           card={card}
+          palette={palette}
           revealed={revealed}
           section={reading}
           onClose={() => setReading(null)}
           onManage={manageCard}
         />
       )}
-    </Screen>
+    </SafeAreaView>
   );
 }
+
+/** A segment per card, or one bar once segments would be too fine to read. */
+function SessionProgress({
+  reviewed,
+  total,
+  color,
+}: {
+  reviewed: number;
+  total: number;
+  color: string;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: total, now: reviewed }}
+      accessibilityLabel="Cards reviewed"
+      style={styles.progress}
+    >
+      {total <= 24 ? (
+        Array.from({ length: total }, (_, index) => (
+          <View
+            key={index}
+            style={[
+              styles.segment,
+              { backgroundColor: color, opacity: index <= reviewed ? 1 : 0.32 },
+            ]}
+          />
+        ))
+      ) : (
+        <>
+          <View style={[styles.segment, { flex: reviewed + 1, backgroundColor: color }]} />
+          <View
+            style={[
+              styles.segment,
+              { flex: total - reviewed - 1, backgroundColor: color, opacity: 0.32 },
+            ]}
+          />
+        </>
+      )}
+    </View>
+  );
+}
+
+function RatingArea({
+  title,
+  detail,
+  icon,
+  solid = false,
+  disabled,
+  style,
+  onPress,
+}: {
+  title: string;
+  detail: string;
+  icon: IconName;
+  solid?: boolean;
+  disabled: boolean;
+  style: { minHeight: number; paddingBottom: number };
+  onPress(): void;
+}) {
+  const color = solid ? colors.onInk : colors.ink;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={detail}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.rating,
+        style,
+        { backgroundColor: solid ? colors.ink : colors.surfaceStrong },
+        pressed && { opacity: 0.82 },
+      ]}
+    >
+      <Icon name={icon} size={27} color={color} />
+      <Text
+        maxFontSizeMultiplier={1.5}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={[styles.ratingTitle, { color }]}
+      >
+        {title}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={1.5}
+        style={{ fontSize: 15.5, lineHeight: 20, fontWeight: '500', color }}
+      >
+        {detail}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { zIndex: 1 },
+  progress: { flexDirection: 'row', gap: 4, paddingHorizontal: gutter, paddingTop: 8 },
+  segment: { flex: 1, height: 4, borderRadius: 2 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: gutter,
+    paddingRight: 8,
+    paddingTop: 6,
+  },
+  note: { paddingHorizontal: gutter, paddingTop: 2 },
+  notice: { paddingHorizontal: gutter, paddingTop: 6 },
+  reveal: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 4,
+    paddingTop: 20,
+    paddingHorizontal: gutter,
+  },
+  revealAction: { flex: 1, minHeight: 46, justifyContent: 'center' },
+  revealText: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  rating: { flex: 1, paddingTop: 18, paddingHorizontal: gutter },
+  ratingTitle: { fontFamily: fonts.answer, fontSize: 26, lineHeight: 30, marginTop: 7 },
+});

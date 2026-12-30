@@ -1,17 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useStore } from '../../src/store';
 import AnswerGenerator from '../../src/answer-generator';
 import { saveCardDraft } from '../../src/card-draft';
+import { DeckCover } from '../../src/deck-cover';
 import {
   Back,
   Button,
   Empty,
   Field,
   Panel,
+  Row,
   Screen,
   colors,
+  fonts,
   reportError,
   s,
   Text,
@@ -137,8 +140,8 @@ export default function CardEditor() {
   return (
     <Screen
       title={existing ? 'Edit card' : 'Add a card'}
-      eyebrow="CARD"
       subtitle={'In ' + parent.name}
+      action={<DeckCover deck={parent} width={44} />}
       leading={<Back label="Deck" onPress={confirmExit} />}
       scrollRef={scrollRef}
       footer={
@@ -170,9 +173,9 @@ export default function CardEditor() {
       {savedNotice && (
         <View
           accessibilityLiveRegion="polite"
-          style={{ backgroundColor: colors.yellow, padding: 12, borderRadius: 12 }}
+          style={{ backgroundColor: colors.surface, padding: 14, borderRadius: 12 }}
         >
-          <Text style={s.caption}>{savedNotice}</Text>
+          <Text style={s.label}>{savedNotice}</Text>
         </View>
       )}
       <Field
@@ -182,6 +185,7 @@ export default function CardEditor() {
         multiline
         maxLength={20000}
         inputRef={questionRef}
+        style={{ fontFamily: fonts.bold, fontSize: 22 }}
         editable={!busy && !answerAccepting}
         onChangeText={(value) => {
           setFront(value);
@@ -224,20 +228,16 @@ export default function CardEditor() {
           setAiGenerated(true);
         }}
       />
-      <Panel style={{ padding: 18 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: detailsOpen }}
-          accessibilityLabel="Card details"
-          style={[s.between, { minHeight: 44 }]}
-          onPress={() => setDetailsOpen((open) => !open)}
-        >
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text style={s.label}>More details</Text>
-            <Text style={s.caption}>Optional hint, explanation and tags</Text>
-          </View>
-          <Text style={{ color: colors.muted, fontSize: 19 }}>{detailsOpen ? '−' : '+'}</Text>
-        </Pressable>
+      <Panel>
+        <View style={s.list}>
+          <Row
+            title="More details"
+            detail="Optional hint, explanation and tags"
+            label="Card details"
+            expanded={detailsOpen}
+            onPress={() => setDetailsOpen((open) => !open)}
+          />
+        </View>
         {detailsOpen && (
           <>
             <Field

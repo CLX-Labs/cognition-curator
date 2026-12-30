@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useIsFocused } from 'expo-router/react-navigation';
 import type { TokenSubscriptionProduct } from '../modules/recollect-billing';
-import { Back, Button, Panel, Screen, s, Text } from '../src/ui';
+import { Back, Button, Panel, Screen, fonts, s, Text } from '../src/ui';
 import { useTokenWallet } from '../src/tokens-ui';
 import { useStore } from '../src/store';
 import { verifyTokenPurchase } from '../src/tokens';
@@ -22,30 +22,28 @@ export default function TokensScreen() {
                 : 'Checking generation options…'}
           </Text>
           {error && (
-            <Button
-              title="Try again"
-              variant="secondary"
-              loading={loading}
-              onPress={refresh}
-            />
+            <Button title="Try again" variant="secondary" loading={loading} onPress={refresh} />
           )}
         </Panel>
       </Screen>
     );
   return (
     <Screen
-      title="Room for curiosity"
-      eyebrow="YOUR TOKENS"
+      title="Your tokens"
       leading={<Back />}
-      subtitle="A little help turning what interests you into what you know."
+      subtitle="For AI suggestions you decide to keep."
     >
-      <Panel tint>
-        <Text style={[s.sectionTitle, { fontSize: 56 }]}>{wallet?.available ?? '—'}</Text>
-        <Text style={s.label}>tokens available</Text>
+      <Panel>
+        <Text style={{ fontFamily: fonts.poster, fontSize: 104, lineHeight: 106 }}>
+          {wallet?.available ?? '—'}
+        </Text>
+        <Text style={s.sectionTitle}>tokens available</Text>
         <View style={s.row}>
           {(['free', 'paid', 'earned'] as const).map((source) => (
             <View key={source} style={{ flex: 1, gap: 4 }}>
-              <Text style={s.sectionTitle}>{wallet?.[source] ?? '—'}</Text>
+              <Text style={[s.metric, { fontSize: 32, lineHeight: 36 }]}>
+                {wallet?.[source] ?? '—'}
+              </Text>
               <Text style={s.caption}>
                 {source === 'free' ? 'Free this month' : source === 'paid' ? 'Purchased' : 'Earned'}
               </Text>
@@ -62,14 +60,15 @@ export default function TokensScreen() {
         )}
         <Button
           title="Refresh balance"
-          variant="ghost"
+          icon="sync"
+          variant="secondary"
           size="compact"
           loading={loading}
           onPress={refresh}
         />
       </Panel>
       <Panel>
-        <Text style={s.sectionTitle}>Keep the useful bits</Text>
+        <Text style={s.sectionTitle}>One token per accepted generation</Text>
         <Text style={s.body}>
           One token pays for one accepted generation: a set of cards, or an answer you choose to
           use. Reviewing suggestions is free. So are failed and dismissed generations.
@@ -79,7 +78,7 @@ export default function TokensScreen() {
         </Text>
       </Panel>
       <Panel>
-        <Text style={s.sectionTitle}>10, on us</Text>
+        <Text style={s.sectionTitle}>Ten free each month</Text>
         <Text style={s.body}>
           Your free plan includes ten tokens each calendar month. Unused free tokens reset at the
           start of the next month.
@@ -98,7 +97,7 @@ export default function TokensScreen() {
       </Panel>
       <TokenSubscriptionPanel wallet={wallet} onChange={refresh} />
       <Panel>
-        <Text style={s.sectionTitle}>Share something worth learning</Text>
+        <Text style={s.sectionTitle}>Earn tokens by sharing</Text>
         <Text style={s.body}>
           Earn a token when someone new downloads your Marketplace deck. One reward per person, per
           deck. Your own downloads and repeat downloads don’t count.
@@ -220,7 +219,7 @@ function TokenSubscriptionPanel({
   return (
     <Panel>
       <Text style={s.sectionTitle}>
-        {wallet?.subscription.active ? 'More room to learn' : 'A hundred new possibilities'}
+        {wallet?.subscription.active ? 'Your subscription' : '100 tokens a month'}
       </Text>
       <Text style={s.body}>
         100 tokens each month with a subscription. Purchased tokens roll over, even if you cancel.

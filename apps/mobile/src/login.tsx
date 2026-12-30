@@ -1,12 +1,56 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Platform, View } from 'react-native';
+import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { api, developmentAuthEnabled } from './api';
-import { BrandHeader, Button, Field, Panel, Screen, colors, reportError, s, Text } from './ui';
+import {
+  BrandHeader,
+  Button,
+  Field,
+  Panel,
+  Screen,
+  colors,
+  fonts,
+  reportError,
+  s,
+  Text,
+} from './ui';
+import { gutter } from './brand';
+import { palettes } from './covers';
+import { DeckCover } from './deck-cover';
 import { ReleaseStamp } from './release-panel';
 import PublicLinks from './public-links';
 import { DeletionReceiptNotice } from './account-deletion';
 import { useStore } from './store';
+
+const shelf = [
+  { name: 'World capitals', color: palettes.blue.ground, drop: 26 },
+  { name: 'Everyday Spanish', color: palettes.yellow.ground, drop: 0 },
+  { name: 'Italian for travel', color: palettes.red.ground, drop: 34 },
+  { name: 'Coffee basics', color: palettes.green.ground, drop: 10 },
+];
+
+/** Covers that run off both edges, so the first screen already looks like the app. */
+function WelcomeShelf() {
+  const { width } = useWindowDimensions();
+  const cover = Math.min(168, Math.round(width * 0.38));
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'center',
+        gap: 12,
+        marginHorizontal: -gutter,
+        overflow: 'hidden',
+      }}
+    >
+      {shelf.map(({ name, color, drop }) => (
+        <View key={name} style={{ paddingTop: drop }}>
+          <DeckCover deck={{ id: name, name, color }} width={cover} />
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export default function Login() {
   const { deletionBusy } = useStore();
@@ -47,7 +91,7 @@ export default function Login() {
             <AppleAuthentication.AppleAuthenticationButton
               buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
               buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-              cornerRadius={8}
+              cornerRadius={14}
               style={{ width: '100%', height: 56, opacity: busy || deletionBusy ? 0.5 : 1 }}
               onPress={() => {
                 if (!busy && !deletionBusy) void signIn();
@@ -72,62 +116,19 @@ export default function Login() {
       }
     >
       <DeletionReceiptNotice />
-      <View style={{ paddingTop: 10, gap: 24 }}>
-        <View>
-          <Text style={[s.title, { fontSize: 48, lineHeight: 52 }]}>FOR THE</Text>
-          <Text style={[s.editorial, { fontSize: 80, lineHeight: 88, marginTop: -4 }]}>
-            curious.
-          </Text>
-          <Text style={[s.body, { fontSize: 17, lineHeight: 26 }]}>
-            Keep what catches your mind. Turn it into cards. Make a little more of it stay.
-          </Text>
-        </View>
-        <View style={{ backgroundColor: colors.lilac, borderRadius: 8, padding: 12 }}>
-          <Image
-            source={require('../../landing/assets/curiosity-sculpture.png')}
-            accessible={false}
-            resizeMode="contain"
-            style={{ width: '100%', height: 210 }}
-          />
-          <Text style={[s.eyebrow, { color: colors.ink, marginBottom: 0 }]}>
-            OBJECTS OF CURIOSITY / NO. 001
-          </Text>
-        </View>
+      <WelcomeShelf />
+      <View style={{ gap: 12 }}>
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.3}
+          style={{ fontFamily: fonts.poster, fontSize: 62, lineHeight: 62 }}
+        >
+          Remember what you learn
+        </Text>
+        <Text style={{ fontSize: 18, lineHeight: 26, color: colors.muted }}>
+          Turn any subject into a deck, by hand or with AI. Review a few cards a day, even offline.
+        </Text>
       </View>
-      <Panel
-        style={{
-          gap: 24,
-          backgroundColor: 'transparent',
-          paddingHorizontal: 0,
-          borderWidth: 0,
-          borderTopWidth: 1,
-          borderRadius: 0,
-        }}
-      >
-        {[
-          ['01', 'Make it yours', 'Write a card or turn any subject into a deck with AI.'],
-          ['02', 'Keep it fresh', 'Practice a few cards at a time, even when you are offline.'],
-        ].map(([number, title, detail]) => (
-          <View key={number} style={[s.row, { alignItems: 'flex-start', gap: 14 }]}>
-            <View
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 12,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: colors.yellow,
-              }}
-            >
-              <Text style={[s.label, { fontSize: 12 }]}>{number}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={[s.label, { fontSize: 17, lineHeight: 23 }]}>{title}</Text>
-              <Text style={s.body}>{detail}</Text>
-            </View>
-          </View>
-        ))}
-      </Panel>
       {developmentAuthEnabled && (
         <Panel>
           <Text style={s.label}>Development environment</Text>

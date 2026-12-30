@@ -22,6 +22,7 @@ const rig = vi.hoisted(() => ({
 }));
 vi.mock('react-native', () => ({
   Alert: { alert: (...args: unknown[]) => rig.alert(...args) },
+  Image: () => null,
   View: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('view', props, children),
   Text: ({ children, ...props }: { children: React.ReactNode }) =>
@@ -64,7 +65,23 @@ vi.mock('../src/store', () => ({
 vi.mock('../src/answer-generator', () => ({
   default: (props: Record<string, unknown>) => React.createElement('answer-generator', props),
 }));
-vi.mock('../src/brand-patterns', () => ({ BrandPattern: () => null, DeckArtwork: () => null }));
+vi.mock('../src/deck-cover', () => ({
+  CoverArt: () => null,
+  DeckCover: () => null,
+  useDeckPhoto: () => ({ photo: null, onError: () => {} }),
+}));
+vi.mock('../src/icon', () => ({ Icon: () => null }));
+vi.mock('../src/cover-editor', () => ({ CoverEditor: () => null }));
+vi.mock('../src/marketplace-catalog', () => ({ default: () => null }));
+vi.mock('../src/starter-shelf', () => ({ default: () => null }));
+vi.mock('../src/shelf', () => ({
+  CoverGrid: ({ children }: { children: React.ReactNode }) =>
+    React.createElement('grid', {}, children),
+  Shelf: ({ children }: { children: React.ReactNode }) =>
+    React.createElement('shelf', {}, children),
+  ShelfDeck: ({ label, onPress }: { label: string; onPress(): void }) =>
+    React.createElement('pressable', { accessibilityLabel: label, onPress }),
+}));
 vi.mock('../src/deck-sharing', () => ({ default: () => null }));
 vi.mock('../src/deck-photo', () => ({ chooseDeckPhoto: async () => null }));
 // Publishing has its own lifecycle suite; keep this fixture focused on local card editing.
@@ -74,18 +91,29 @@ vi.mock('../src/ui', () => ({
   Text: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('text', props, children),
   colors: {},
+  fonts: {},
+  Row: ({ label, title, expanded, onPress }: Record<string, any>) =>
+    React.createElement('pressable', {
+      accessibilityLabel: label ?? title,
+      accessibilityState: { expanded },
+      onPress,
+    }),
+  IconButton: ({ label, onPress }: Record<string, any>) =>
+    React.createElement('pressable', { accessibilityLabel: label, onPress }),
   s: {},
   reportError: (...args: unknown[]) => rig.reportError(...args),
   Screen: ({
     children,
     leading,
     footer,
+    art,
     ...props
   }: {
+    art: React.ReactNode;
     children: React.ReactNode;
     leading: React.ReactNode;
     footer: React.ReactNode;
-  }) => React.createElement('screen', props, leading, children, footer),
+  }) => React.createElement('screen', props, leading, art, children, footer),
   Back: (props: Record<string, unknown>) => React.createElement('back', props),
   Button: (props: Record<string, unknown>) => React.createElement('button', props),
   Field: (props: Record<string, unknown>) => React.createElement('field', props),
@@ -332,6 +360,10 @@ function populateDeck(count: number) {
     schedule: initialSchedule(when),
   }));
 }
+const pressable = (label: string) =>
+  renderer!.root
+    .findAllByType('pressable')
+    .find((node) => node.props.accessibilityLabel === label)!;
 const renderedCards = () =>
   renderer!.root
     .findAllByType('pressable')
@@ -358,7 +390,7 @@ it('offers both due review and all-card practice for the same deck with due card
     pathname: '/review',
     params: { deckId: 'deck-id', practice: 'true' },
   });
-  expect(renderer!.root.findByType('back').props.label).toBe('Decks');
+  expect(renderer!.root.findByType('back').props.label).toBe('Library');
   await act(async () => renderer!.root.findByType('back').props.onPress());
   expect(rig.dismissTo).toHaveBeenLastCalledWith('/decks');
 });
@@ -370,7 +402,7 @@ it('bounds a large deck to 20 card rows while searching all cards and resetting 
   });
   expect(renderedCards()).toHaveLength(20);
   const pressables = renderer!.root.findAllByType('pressable');
-  expect(pressables[0]!.props.accessibilityLabel).toBe('Deck settings');
+  expect(pressables[0]!.props.accessibilityLabel).toBe('Deck options');
   expect(
     renderer!.root.findAllByType('button').some((node) => node.props.title === 'Delete deck'),
   ).toBe(false);
@@ -389,12 +421,12 @@ it('hands generation an explicit deck destination and keeps Add card one tap awa
   await act(async () => {
     renderer = create(React.createElement(DeckDetail));
   });
-  await act(async () => button('Generate cards').props.onPress());
+  await act(async () => button('Suggest cards').props.onPress());
   expect(rig.dismissTo).toHaveBeenCalledWith({
     pathname: '/generate',
     params: { deckId: 'deck-id', fromDeck: 'true' },
   });
-  await act(async () => button('+ Add card').props.onPress());
+  await act(async () => button('Add card').props.onPress());
   expect(rig.push).toHaveBeenCalledWith({
     pathname: '/cards/[id]',
     params: { id: 'new', deckId: 'deck-id' },
@@ -405,9 +437,7 @@ it('opens the image editor by tapping the deck header artwork', async () => {
   await act(async () => {
     renderer = create(React.createElement(DeckDetail));
   });
-  const action = renderer!.root.findByType('screen').props.action;
-  expect(action.props.accessibilityLabel).toBe('Change deck image');
-  await act(async () => action.props.onPress());
+  await act(async () => pressable('Change deck image').props.onPress());
   expect(button('Choose image')).toBeDefined();
   expect(button('Save changes')).toBeDefined();
 });
@@ -416,16 +446,19 @@ it('opens a deck from the entire row and matches its description in library sear
   await act(async () => {
     renderer = create(React.createElement(Decks));
   });
-  const row = renderer!.root.findByType('pressable');
-  expect(row.props.accessibilityLabel).toContain('Open Literature');
+  const rows = () =>
+    renderer!.root
+      .findAllByType('pressable')
+      .filter((node) => String(node.props.accessibilityLabel).startsWith('Open Literature'));
+  const row = rows()[0]!;
   await act(async () => row.props.onPress());
   expect(rig.push).toHaveBeenCalledWith({
     pathname: '/decks/[id]',
     params: { id: 'deck-id' },
   });
   await act(async () => field('Search decks').props.onChangeText('authors'));
-  expect(renderer!.root.findAllByType('pressable')).toHaveLength(1);
+  expect(rows()).toHaveLength(1);
   await act(async () => field('Search decks').props.onChangeText('  missing  '));
-  expect(renderer!.root.findAllByType('pressable')).toHaveLength(0);
+  expect(rows()).toHaveLength(0);
   expect(renderer!.root.findByType('empty').props.title).toBe('No decks found');
 });

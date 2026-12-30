@@ -38,10 +38,7 @@ vi.mock('../src/store', () => ({
     },
   }),
 }));
-vi.mock('../src/brand-patterns', () => ({
-  BrandPattern: () => null,
-  DeckArtwork: () => null,
-}));
+vi.mock('../src/deck-cover', () => ({ DeckCover: () => null }));
 vi.mock('../src/ui', () => {
   const host =
     (name: string) =>
@@ -56,7 +53,8 @@ vi.mock('../src/ui', () => {
       React.createElement('screen', props, leading, action, children, footer),
     Text: host('text'),
     Empty: host('empty'),
-    colors: { lilac: '#E3D8F0' },
+    Row: host('row'),
+    colors: {},
     s: {},
     reportError: rig.error,
   };

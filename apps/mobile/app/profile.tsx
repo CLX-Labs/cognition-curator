@@ -1,30 +1,29 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
 import {
   importResponseSchema,
   type ImportRequest,
   type ImportResponse,
 } from '@recollect/contracts';
-import { useStore } from '../../src/store';
-import { api, ApiError } from '../../src/api';
-import { Button, Panel, Screen, colors, reportError, s, Text } from '../../src/ui';
-import { shareExistingFile, shareJSON } from '../../src/export';
+import { useStore } from '../src/store';
+import { api, ApiError } from '../src/api';
+import { Back, Button, Panel, Row, Screen, colors, reportError, s, Text } from '../src/ui';
+import { shareExistingFile, shareJSON } from '../src/export';
 import {
   exportLegacyStore,
   inspectLegacyStore,
   type LegacyExport,
   type LegacyInspection,
-} from '../../modules/legacy-storage';
-import { planMigration, type MigrationPlan } from '../../src/migration';
-import type { LocalIssue } from '../../src/repository';
-import ReleasePanel from '../../src/release-panel';
-import ProfileEditor from '../../src/profile-editor';
-import { BrandPattern } from '../../src/brand-patterns';
-import PublicLinks from '../../src/public-links';
-import { AIPermissionPanel, useAIConsent } from '../../src/ai-consent-ui';
-import { AccountDeletionPanel } from '../../src/account-deletion';
-import TokenBalancePanel from '../../src/tokens-ui';
+} from '../modules/legacy-storage';
+import { planMigration, type MigrationPlan } from '../src/migration';
+import type { LocalIssue } from '../src/repository';
+import ReleasePanel from '../src/release-panel';
+import ProfileEditor from '../src/profile-editor';
+import PublicLinks from '../src/public-links';
+import { AIPermissionPanel, useAIConsent } from '../src/ai-consent-ui';
+import { AccountDeletionPanel } from '../src/account-deletion';
+import TokenBalancePanel from '../src/tokens-ui';
 
 type ImportWorkflow = {
   legacy: LegacyExport;
@@ -173,98 +172,67 @@ export default function ProfileScreen() {
     ]);
   }
   return (
-    <Screen
-      title="You"
-      eyebrow="04 / YOUR SPACE"
-      action={<BrandPattern variant="weave" width={64} height={64} />}
-      subtitle="Your account, library, and app updates."
-    >
+    <Screen title="You" leading={<Back />}>
       <Panel>
         <ProfileEditor email={session?.user.email ?? null} />
-        <View style={s.divider} />
-        <View style={s.row}>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.sectionTitle, { fontSize: 26 }]}>{data.decks.length}</Text>
-            <Text style={s.caption}>Decks in your library</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.sectionTitle, { fontSize: 26 }]}>{data.cards.length}</Text>
-            <Text style={s.caption}>Cards to remember</Text>
-          </View>
+        <View style={[s.row, { marginTop: 6 }]}>
+          {(
+            [
+              [data.decks.length, data.decks.length === 1 ? 'deck' : 'decks'],
+              [data.cards.length, data.cards.length === 1 ? 'card' : 'cards'],
+            ] as const
+          ).map(([value, label]) => (
+            <View key={label} accessible style={{ flex: 1 }}>
+              <Text style={s.metric}>{value}</Text>
+              <Text style={s.body}>{label}</Text>
+            </View>
+          ))}
         </View>
       </Panel>
-      <Panel>
-        <Text style={s.sectionTitle}>Learn with friends</Text>
-        <Text style={s.body}>
-          Exchange decks and explore the recall history you choose to share.
-        </Text>
-        <Button
-          title="Friends & shared decks"
-          variant="secondary"
-          size="compact"
+      <TokenBalancePanel />
+      <View style={s.list}>
+        <Row
+          icon="people"
+          title="Friends"
+          detail="Swap decks and see the recall you each choose to share."
           onPress={() => router.push('/friends')}
         />
-      </Panel>
-      <Panel>
-        <Text style={s.sectionTitle}>Your marketplace</Text>
-        <Text style={s.body}>
-          Manage public decks and choose whether your downloaded cards contribute to broad practice
-          trends.
-        </Text>
-        <Button
-          title="Marketplace & publications"
-          variant="secondary"
-          size="compact"
-          onPress={() => router.push('/marketplace')}
-        />
-        <Button
-          title="Downloads & practice privacy"
-          variant="ghost"
-          size="compact"
-          onPress={() => router.push('/marketplace/downloads')}
-        />
-      </Panel>
-      <TokenBalancePanel />
-      <Panel>
-        <Text style={s.sectionTitle}>Your review rhythm</Text>
-        <Text style={s.body}>
-          Organize decks into categories, pause subjects, and set the spacing that works for you.
-        </Text>
-        <Button
+        <Row
+          icon="sliders"
           title="Categories & review rules"
-          variant="secondary"
-          size="compact"
+          detail="Group decks, pause subjects and set the spacing."
           onPress={() => router.push('/categories')}
         />
-      </Panel>
-      <ReleasePanel />
-      <AIPermissionPanel consent={aiConsent} settings />
+        <Row
+          icon="external"
+          title="Marketplace & publications"
+          detail="Find public decks and manage the ones you publish."
+          onPress={() => router.dismissTo({ pathname: '/decks', params: { side: 'discover' } })}
+        />
+        <Row
+          icon="download"
+          title="Downloads & practice privacy"
+          detail="Choose what your downloaded decks contribute to public trends."
+          onPress={() => router.push('/marketplace/downloads')}
+        />
+      </View>
       <Panel>
         <View style={s.between}>
           <Text style={s.sectionTitle}>Your library</Text>
-          <View
+          <Text
             style={[
-              s.pill,
-              {
-                backgroundColor: syncError || data.issues.length ? colors.pale : colors.yellow,
-              },
+              s.label,
+              { color: syncError || data.issues.length ? colors.danger : colors.muted },
             ]}
           >
-            <Text
-              style={[
-                s.pillText,
-                { color: syncError || data.issues.length ? colors.accent : colors.ink },
-              ]}
-            >
-              {data.issues.length
-                ? 'Needs attention'
-                : syncState === 'offline'
-                  ? 'Saved offline'
-                  : data.pending
-                    ? 'Sync pending'
-                    : 'Up to date'}
-            </Text>
-          </View>
+            {data.issues.length
+              ? 'Needs attention'
+              : syncState === 'offline'
+                ? 'Saved offline'
+                : data.pending
+                  ? 'Sync pending'
+                  : 'Up to date'}
+          </Text>
         </View>
         <Text style={s.body}>
           {data.pending
@@ -274,15 +242,16 @@ export default function ProfileScreen() {
               : 'Your cards remain available on this device.'}
         </Text>
         {!!widgetError && (
-          <Text style={{ color: colors.danger, lineHeight: 22 }}>
+          <Text style={[s.body, { color: colors.danger }]}>
             Widget refresh unavailable: {widgetError}
           </Text>
         )}
-        {!!syncError && <Text style={{ color: colors.danger, lineHeight: 22 }}>{syncError}</Text>}
-        <View style={[s.row, { alignItems: 'stretch' }]}>
+        {!!syncError && <Text style={[s.body, { color: colors.danger }]}>{syncError}</Text>}
+        <View style={[s.row, { gap: 8 }]}>
           <View style={{ flex: 1 }}>
             <Button
               title="Sync now"
+              icon="sync"
               size="compact"
               variant="secondary"
               loading={syncState === 'syncing'}
@@ -292,7 +261,8 @@ export default function ProfileScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Button
-              title="Export library"
+              title="Export"
+              icon="share"
               size="compact"
               variant="secondary"
               loading={busy === 'export'}
@@ -315,7 +285,7 @@ export default function ProfileScreen() {
             const operation = issue.operation;
             const content = operation.payload;
             return (
-              <Panel key={issue.id}>
+              <Panel key={issue.id} tint>
                 <Text style={s.label}>{operation.type.replace('.', ' · ')}</Text>
                 <Text style={s.body}>{issue.message}</Text>
                 {'name' in content && <Text style={s.sectionTitle}>{content.name}</Text>}
@@ -369,25 +339,21 @@ export default function ProfileScreen() {
         </>
       )}
       <Panel>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: recoveryOpen }}
-          accessibilityLabel="Recover your original library"
-          onPress={() => setRecoveryOpen((open) => !open)}
-          style={[s.between, { minHeight: 44 }]}
-        >
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={s.sectionTitle}>Recover an old library</Text>
-            <Text style={s.caption}>
-              {workflow
+        <View style={s.list}>
+          <Row
+            title="Recover an old library"
+            detail={
+              workflow
                 ? 'Your saved import is ready to review'
                 : inspection?.status === 'found' || inspection?.status === 'needs_recovery'
                   ? 'An original iOS library was found'
-                  : 'Bring cards over from the original app'}
-            </Text>
-          </View>
-          <Text style={{ fontSize: 21, color: colors.muted }}>{recoveryOpen ? '−' : '+'}</Text>
-        </Pressable>
+                  : 'Bring cards over from the original app'
+            }
+            label="Recover your original library"
+            expanded={recoveryOpen}
+            onPress={() => setRecoveryOpen((open) => !open)}
+          />
+        </View>
         {recoveryOpen && (
           <>
             <Text style={s.body}>
@@ -410,7 +376,7 @@ export default function ProfileScreen() {
                 />
               )}
             {!!migrationError && (
-              <Text style={{ color: colors.danger, lineHeight: 22 }}>{migrationError}</Text>
+              <Text style={[s.body, { color: colors.danger }]}>{migrationError}</Text>
             )}
             {!!recoveryBackup && (
               <Button
@@ -424,11 +390,11 @@ export default function ProfileScreen() {
                 <View style={s.row}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.metric}>{workflow.legacy.decks.length}</Text>
-                    <Text style={s.caption}>ORIGINAL DECKS</Text>
+                    <Text style={s.caption}>Original decks</Text>
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.metric}>{workflow.legacy.cards.length}</Text>
-                    <Text style={s.caption}>ORIGINAL CARDS</Text>
+                    <Text style={s.caption}>Original cards</Text>
                   </View>
                 </View>
                 <Button
@@ -455,7 +421,7 @@ export default function ProfileScreen() {
                   </Text>
                 ))}
                 {workflow.plan.problems.map((problem, index) => (
-                  <Text key={index} style={{ color: colors.danger, lineHeight: 21 }}>
+                  <Text key={index} style={[s.body, { color: colors.danger }]}>
                     • {problem}
                   </Text>
                 ))}
@@ -517,7 +483,7 @@ export default function ProfileScreen() {
                     {workflow.result.conflicts.map((conflict) => (
                       <Text
                         key={conflict.entity + conflict.id}
-                        style={{ color: colors.danger, lineHeight: 21 }}
+                        style={[s.body, { color: colors.danger }]}
                       >
                         {conflict.entity} {conflict.id}: {conflict.reason}
                       </Text>
@@ -533,15 +499,14 @@ export default function ProfileScreen() {
           </>
         )}
       </Panel>
+      <ReleasePanel />
+      <AIPermissionPanel consent={aiConsent} settings />
       <Text style={s.caption}>
         Cards and practice work offline. Connect to generate suggestions and sync between devices.
       </Text>
-      <PublicLinks />
-      <AccountDeletionPanel />
       <Button
         title="Sign out"
-        size="compact"
-        variant="ghost"
+        variant="secondary"
         disabled={busy !== null}
         onPress={() =>
           Alert.alert(
@@ -560,6 +525,8 @@ export default function ProfileScreen() {
           )
         }
       />
+      <PublicLinks />
+      <AccountDeletionPanel />
     </Screen>
   );
 }

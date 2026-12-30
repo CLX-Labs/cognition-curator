@@ -5,7 +5,6 @@ import { recallInsightsSchema, type InsightDays, type RecallInsights } from '@re
 import { useStore } from '../src/store';
 import { api } from '../src/api';
 import { Back, Button, Empty, Panel, Screen, Text, colors, s } from '../src/ui';
-import { BrandPattern } from '../src/brand-patterns';
 import {
   InsightCardHistory,
   InsightCards,
@@ -88,7 +87,7 @@ export default function InsightsScreen() {
     <Screen
       title={
         card
-          ? 'A closer look'
+          ? 'Card history'
           : shared
             ? params.userId === owner
               ? 'Your recall'
@@ -97,11 +96,12 @@ export default function InsightsScreen() {
               ? deck.name
               : 'Your insights'
       }
-      eyebrow={shared ? 'LEARNING TOGETHER' : 'LITTLE BY LITTLE'}
       subtitle={
         shared
           ? 'Card-level recall from shared decks, with permission.'
-          : 'Find what is sticking and what needs another look.'
+          : card
+            ? card.deckName
+            : 'What is sticking, and what needs another look.'
       }
       leading={
         <Back
@@ -109,12 +109,11 @@ export default function InsightsScreen() {
           onPress={selected ? () => setSelected(null) : () => router.back()}
         />
       }
-      action={<BrandPattern variant="orbit" width={56} height={56} />}
     >
       <InsightRange days={days} onChange={setDays} />
       {loading && (
         <Panel>
-          <ActivityIndicator color={colors.accent} />
+          <ActivityIndicator color={colors.ink} />
           <Text style={s.body}>Loading shared recall…</Text>
         </Panel>
       )}
@@ -168,7 +167,8 @@ export default function InsightsScreen() {
       {shared && !loading && !error && (
         <Button
           title="Refresh shared insights"
-          variant="ghost"
+          variant="secondary"
+          size="compact"
           onPress={() => setRefresh((value) => value + 1)}
         />
       )}

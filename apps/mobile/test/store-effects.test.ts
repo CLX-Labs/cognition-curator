@@ -127,6 +127,7 @@ vi.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 vi.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock('../src/launch-screen', () => ({ default: () => React.createElement('launch') }));
 vi.mock('../src/login', () => ({ default: () => React.createElement('signed-out') }));
 vi.mock('../src/ui', () => ({
   colors: {},

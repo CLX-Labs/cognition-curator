@@ -36,7 +36,7 @@ export function AccountDeletionPanel() {
   }
   return (
     <Panel>
-      <Text style={s.sectionTitle}>Delete your account</Text>
+      {open && <Text style={s.sectionTitle}>Delete your account</Text>}
       {!open ? (
         <Button
           title="Delete account…"
@@ -137,7 +137,7 @@ export function AccountDeletionRecoveryScreen() {
   return (
     <Screen
       title={receipt ? 'Deletion request received' : 'Check your deletion request'}
-      eyebrow="YOUR ACCOUNT"
+      eyebrow="Your account"
       syncFeedback="errors"
     >
       <Panel>
@@ -181,7 +181,7 @@ export function DeletionReceiptNotice() {
   if (!record?.receipt || !record.localCleared) return null;
   const receipt = record.receipt;
   return (
-    <Panel>
+    <Panel tint>
       <Text style={s.sectionTitle}>
         {receipt.status === 'completed' ? 'Your account was deleted' : 'Account deletion requested'}
       </Text>

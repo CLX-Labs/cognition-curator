@@ -26,6 +26,7 @@ vi.mock('react-native', () => ({
     React.createElement('pressable', props, children),
   Switch: (props: object) => React.createElement('switch', props),
   Alert: { alert: vi.fn() },
+  Image: () => null,
   Linking: { openURL: vi.fn() },
 }));
 vi.mock('../src/api', () => ({ api: { request: rig.request }, ApiError: class extends Error {} }));
@@ -44,10 +45,12 @@ vi.mock('../src/store', () => ({
   }),
 }));
 vi.mock('../src/profile', () => ({ useProfile: () => ({ profile: { name: 'Nico' } }) }));
-vi.mock('../src/brand-patterns', () => ({
-  BrandPattern: () => null,
-  DeckArtwork: (props: object) => React.createElement('deck-art', props),
+vi.mock('../src/deck-cover', () => ({
+  CoverArt: () => null,
+  DeckCover: (props: object) => React.createElement('deck-art', props),
+  useDeckPhoto: () => ({ photo: null, onError: () => {} }),
 }));
+vi.mock('../src/icon', () => ({ Icon: () => null }));
 vi.mock('../src/ui', () => ({
   Screen: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('screen', props, children),
@@ -60,12 +63,20 @@ vi.mock('../src/ui', () => ({
   Empty: (props: object) => React.createElement('empty', props),
   Field: (props: object) => React.createElement('field', props),
   colors: {},
+  Choices: (props: object) => React.createElement('choices', props),
+  RadioRow: (props: object) => React.createElement('radio', props),
+  Row: ({ label, title, expanded, onPress }: Record<string, any>) =>
+    React.createElement('pressable', {
+      accessibilityLabel: label ?? title,
+      accessibilityState: { expanded },
+      onPress,
+    }),
   s: {},
   reportError: vi.fn(),
 }));
 import DeckMarketplace from '../src/deck-marketplace';
 import MarketplaceDetail from '../app/marketplace/[id]';
-import MarketplaceCatalog from '../app/marketplace/index';
+import MarketplaceCatalog from '../src/marketplace-catalog';
 import { MarketplaceMetrics } from '../src/marketplace-ui';
 
 let renderer: ReactTestRenderer | null = null;
@@ -199,7 +210,7 @@ it('shows the reviewed image and explicitly includes it in public visibility and
   await mount(React.createElement(DeckMarketplace, { deckId }));
   await act(async () => renderer!.root.findByType('pressable').props.onPress());
   await press('Publish this deck…');
-  expect(renderer!.root.findByType('deck-art').props.imageDataUrl).toBe(photo);
+  expect(renderer!.root.findByType('deck-art').props.deck.imageDataUrl).toBe(photo);
   expect(body()).toContain('deck image');
   expect(body()).toContain('cover image');
   expect(toggle('I have the rights to share this deck and image').props.value).toBe(false);
@@ -382,7 +393,7 @@ it('replaces paginated catalog results when searching and preserves the search d
   const field = renderer!.root.findByType('field');
   expect(field.props.maxLength).toBe(100);
   await act(async () => field.props.onChangeText('Italian'));
-  await press('Search decks');
+  await press('Search');
   expect(body()).not.toContain('Alternators');
   expect(body()).not.toContain('Second subject');
   expect(body()).toContain('Search connection interrupted');

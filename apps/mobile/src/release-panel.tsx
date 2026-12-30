@@ -3,6 +3,7 @@ import { Platform, Pressable, View } from 'react-native';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { Button, Panel, colors, s, Text } from './ui';
+import { Icon } from './icon';
 import { release, releaseLabel } from './release';
 import { useAppUpdates } from './app-updates';
 
@@ -80,13 +81,9 @@ export default function ReleasePanel() {
     <Panel>
       <View style={s.between}>
         <Text style={s.sectionTitle}>App version</Text>
-        {pending && (
-          <View style={s.pill}>
-            <Text style={s.pillText}>Update ready</Text>
-          </View>
-        )}
+        {pending && <Text style={s.label}>Update ready</Text>}
       </View>
-      <Text selectable style={[s.label, { fontSize: 18, lineHeight: 26 }]}>
+      <Text selectable style={s.body}>
         {releaseLabel(release.id, development, release.version)}
       </Text>
       {release.commit && (
@@ -95,12 +92,12 @@ export default function ReleasePanel() {
         </Text>
       )}
       {currentlyRunning.isEmergencyLaunch && (
-        <Text style={{ color: colors.danger }}>
+        <Text style={[s.body, { color: colors.danger }]}>
           An update failed to start. The app has returned to its built-in version.
         </Text>
       )}
       {message && <Text style={s.body}>{message}</Text>}
-      {error && <Text style={{ color: colors.danger }}>{error}</Text>}
+      {error && <Text style={[s.body, { color: colors.danger }]}>{error}</Text>}
       {enabled ? (
         pending ? (
           <Button
@@ -128,8 +125,8 @@ export default function ReleasePanel() {
         onPress={() => setDetailsOpen((open) => !open)}
         style={[s.between, { minHeight: 44 }]}
       >
-        <Text style={s.caption}>Build details</Text>
-        <Text style={{ color: colors.muted }}>{detailsOpen ? '−' : '+'}</Text>
+        <Text style={s.body}>Build details</Text>
+        <Icon name={detailsOpen ? 'up' : 'down'} size={18} color={colors.faint} />
       </Pressable>
       {detailsOpen && (
         <View style={{ gap: 6 }}>

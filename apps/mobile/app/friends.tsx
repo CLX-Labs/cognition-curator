@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { FriendInvite } from '@recollect/contracts';
 import { communityApi, otherParticipant, useCommunityResource } from '../src/community-api';
 import { CommunityFeedback, SharedDeckSummary } from '../src/deck-sharing';
-import { BrandPattern } from '../src/brand-patterns';
 import Avatar from '../src/avatar';
-import { Back, Button, Empty, Field, Panel, Screen, Text, colors, s } from '../src/ui';
+import { Back, Button, Empty, Field, Panel, Screen, Row, Text, fonts, s } from '../src/ui';
+import { plural } from '../src/forecast';
 import { BlockedPeople } from '../src/community-safety';
 import { friendInviteMessage, invitationCode } from '../src/friend-invite';
 
@@ -65,17 +65,10 @@ export default function FriendsScreen() {
   return (
     <Screen
       title="Friends"
-      eyebrow="LEARN TOGETHER"
-      subtitle="Share what interests you. Understand how you each learn."
-      leading={<Back label="You" onPress={() => router.dismissTo('/profile')} />}
-      action={<BrandPattern variant="weave" width={56} height={56} />}
+      subtitle="Swap decks. Recall history stays private unless you share it."
+      leading={<Back />}
     >
-      <Panel tint>
-        <Text style={s.sectionTitle}>A little company for your curiosity.</Text>
-        <Text style={s.body}>
-          Invite someone to exchange decks. Sharing a deck never shares your recall history unless
-          you choose to.
-        </Text>
+      <Panel>
         <Button
           title="Invite a friend"
           loading={community.busy === 'invite' || community.busy === 'send'}
@@ -85,7 +78,7 @@ export default function FriendsScreen() {
         {!!savedInvite && (
           <>
             <Text style={s.label}>Your one-use invite code</Text>
-            <Text selectable style={[s.body, { color: colors.ink }]}>
+            <Text selectable style={{ fontFamily: fonts.bold, fontSize: 19, lineHeight: 27 }}>
               {savedInvite.code}
             </Text>
             <Text style={s.caption}>
@@ -142,65 +135,64 @@ export default function FriendsScreen() {
           {!community.data.friends.length && (
             <Empty
               title="Make your first connection"
-              detail="Invite a friend, then open any deck and choose Share this deck."
+              detail="Invite a friend, then open a deck’s options and choose Share this deck."
             />
           )}
-          {community.data.friends.map((friend) => (
-            <Pressable
-              key={friend.id}
-              accessibilityRole="button"
-              accessibilityLabel={'View ' + friend.name}
-              onPress={() => router.push({ pathname: '/friends/[id]', params: { id: friend.id } })}
-              style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
-            >
-              <Panel style={{ padding: 16 }}>
-                <View style={s.row}>
-                  <Avatar name={friend.name} photoDataUrl={friend.photoDataUrl} size={48} />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={s.label}>{friend.name}</Text>
-                    <Text style={s.caption}>
-                      {
-                        community.data!.shares.filter(
-                          (share) => otherParticipant(share, community.ownerId!).id === friend.id,
-                        ).length
-                      }{' '}
-                      shared decks
-                    </Text>
-                  </View>
-                  <Text style={{ color: colors.accent, fontSize: 24 }}>›</Text>
-                </View>
-              </Panel>
-            </Pressable>
-          ))}
-          {!!inbox.length && (
-            <>
-              <Text style={s.sectionTitle}>Shared with you</Text>
-              {inbox.map((share) => (
-                <SharedDeckSummary
-                  key={share.id}
-                  share={share}
-                  ownerId={community.ownerId!}
-                  onPress={() => openShare(share)}
+          {!!community.data.friends.length && (
+            <View style={[s.list, { marginTop: -12 }]}>
+              {community.data.friends.map((friend) => (
+                <Row
+                  key={friend.id}
+                  title={friend.name}
+                  label={'View ' + friend.name}
+                  detail={plural(
+                    community.data!.shares.filter(
+                      (share) => otherParticipant(share, community.ownerId!).id === friend.id,
+                    ).length,
+                    'shared deck',
+                  )}
+                  media={<Avatar name={friend.name} photoDataUrl={friend.photoDataUrl} size={44} />}
+                  onPress={() =>
+                    router.push({ pathname: '/friends/[id]', params: { id: friend.id } })
+                  }
                 />
               ))}
-            </>
+            </View>
+          )}
+          {!!inbox.length && (
+            <View style={{ gap: 12 }}>
+              <Text style={s.sectionTitle}>Shared with you</Text>
+              <View style={s.list}>
+                {inbox.map((share) => (
+                  <SharedDeckSummary
+                    key={share.id}
+                    share={share}
+                    ownerId={community.ownerId!}
+                    onPress={() => openShare(share)}
+                  />
+                ))}
+              </View>
+            </View>
           )}
           {!!outbox.length && (
-            <>
+            <View style={{ gap: 12 }}>
               <Text style={s.sectionTitle}>Shared by you</Text>
-              {outbox.map((share) => (
-                <SharedDeckSummary
-                  key={share.id}
-                  share={share}
-                  ownerId={community.ownerId!}
-                  onPress={() => openShare(share)}
-                />
-              ))}
-            </>
+              <View style={s.list}>
+                {outbox.map((share) => (
+                  <SharedDeckSummary
+                    key={share.id}
+                    share={share}
+                    ownerId={community.ownerId!}
+                    onPress={() => openShare(share)}
+                  />
+                ))}
+              </View>
+            </View>
           )}
           <Button
-            title="Refresh friends and shared decks"
-            variant="ghost"
+            title="Refresh"
+            icon="sync"
+            variant="secondary"
             size="compact"
             disabled={community.busy !== null || community.loading}
             onPress={() => void community.refresh()}

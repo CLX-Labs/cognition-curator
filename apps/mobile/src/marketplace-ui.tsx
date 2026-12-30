@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Alert, Linking, Pressable, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import type { MarketplaceListing } from '@recollect/contracts';
-import { BrandPattern, DeckArtwork } from './brand-patterns';
+import { DeckCover } from './deck-cover';
+import { Icon } from './icon';
 import { marketplaceApi } from './marketplace-api';
 import { useCommunityResource } from './community-api';
-import { Button, Field, Panel, Text, colors, reportError, s } from './ui';
+import { Button, Field, Panel, RadioRow, Text, colors, reportError, s } from './ui';
 
 export function MarketplaceFeedback({
   loading,
@@ -54,7 +55,7 @@ export function MarketplaceToggle({
           value={value}
           onValueChange={onChange}
           disabled={disabled}
-          trackColor={{ false: colors.line, true: colors.accent }}
+          trackColor={{ false: colors.bar, true: colors.accent }}
         />
       </View>
       <Text style={s.caption}>{detail}</Text>
@@ -79,7 +80,7 @@ export function MarketplaceMetrics({ listing }: { listing: MarketplaceListing })
       )}
       {!!usage && (
         <View style={{ gap: 3 }}>
-          <Text style={s.eyebrow}>PRACTICE / LAST 30 DAYS</Text>
+          <Text style={s.caption}>Practice in the last 30 days</Text>
           <Text style={s.caption}>
             {usage.learnerBand} contributing learners · {usage.reviewBand} reviews
           </Text>
@@ -96,64 +97,33 @@ export function MarketplaceListingCard({ listing }: { listing: MarketplaceListin
       accessibilityRole="button"
       accessibilityLabel={'Preview ' + listing.deck.name}
       onPress={() => router.push({ pathname: '/marketplace/[id]', params: { id: listing.id } })}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+      style={({ pressed }) => [
+        s.listRow,
+        { alignItems: 'flex-start', paddingVertical: 16 },
+        pressed && s.pressed,
+      ]}
     >
-      <Panel
-        style={{ padding: 20, gap: 12, borderLeftWidth: 4, borderLeftColor: listing.deck.color }}
-      >
-        <View style={[s.row, { alignItems: 'flex-start' }]}>
-          <DeckArtwork
-            id={listing.id}
-            color={listing.deck.color}
-            icon={listing.deck.icon}
-            imageDataUrl={listing.deck.imageDataUrl}
-            size={60}
-          />
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={s.sectionTitle}>{listing.deck.name}</Text>
-            <Text style={s.caption}>
-              By {listing.publisher.name} · {listing.cardCount} cards
-            </Text>
-            {!!listing.deck.description && (
-              <Text numberOfLines={2} style={s.caption}>
-                {listing.deck.description}
-              </Text>
-            )}
-          </View>
-          <Text style={{ color: colors.accent, fontSize: 24 }}>›</Text>
-        </View>
+      <DeckCover deck={{ id: listing.id, ...listing.deck }} width={92} height={124} />
+      <View style={{ flex: 1, gap: 5 }}>
+        <Text style={s.rowTitle}>{listing.deck.name}</Text>
+        <Text style={s.caption}>
+          By {listing.publisher.name} · {listing.cardCount} cards
+        </Text>
+        {!!listing.deck.description && (
+          <Text numberOfLines={2} style={s.caption}>
+            {listing.deck.description}
+          </Text>
+        )}
         <MarketplaceMetrics listing={listing} />
         {!!listing.download && (
-          <Text style={s.caption}>
-            Downloaded version {listing.download.version}
+          <Text style={[s.caption, { color: colors.ink, fontWeight: '700' }]}>
+            In your library, version {listing.download.version}
             {listing.download.version < listing.version ? ' · Newer publication available' : ''}
           </Text>
         )}
         {!listing.isPublished && <Text style={s.caption}>Unpublished · visible only to you</Text>}
-      </Panel>
-    </Pressable>
-  );
-}
-
-export function MarketplaceEntry() {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Explore the deck marketplace"
-      onPress={() => router.push('/marketplace')}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
-    >
-      <Panel tint style={{ gap: 10 }}>
-        <View style={s.between}>
-          <Text style={s.eyebrow}>LEARN FROM EACH OTHER</Text>
-          <BrandPattern variant="orbit" width={50} height={24} />
-        </View>
-        <Text style={[s.editorial, { fontSize: 30, lineHeight: 36 }]}>
-          A little shared curiosity.
-        </Text>
-        <Text style={s.body}>Explore community decks. Keep a copy. Make it your own.</Text>
-        <Text style={[s.label, { color: colors.accent }]}>Explore the marketplace →</Text>
-      </Panel>
+      </View>
+      <Icon name="forward" size={18} color={colors.faint} />
     </Pressable>
   );
 }
@@ -161,7 +131,8 @@ export function MarketplaceEntry() {
 export function MarketplaceGuidelines() {
   return (
     <Button
-      title="Community guidelines ↗"
+      title="Community guidelines"
+      icon="external"
       variant="ghost"
       size="compact"
       onPress={() =>
@@ -213,7 +184,7 @@ export function MarketplaceSafety({ listing }: { listing: MarketplaceListing }) 
             void action
               .run('block', (ownerId) => marketplaceApi.block(ownerId, listing.id))
               .then((done) => {
-                if (done) router.dismissTo('/marketplace');
+                if (done) router.dismissTo({ pathname: '/decks', params: { side: 'discover' } });
               }),
         },
       ],
@@ -221,7 +192,7 @@ export function MarketplaceSafety({ listing }: { listing: MarketplaceListing }) 
   }
   return (
     <Panel>
-      <Text style={s.sectionTitle}>Keep this a good place to learn.</Text>
+      <Text style={s.sectionTitle}>Report or block</Text>
       {sent && (
         <Text accessibilityLiveRegion="polite" style={s.label}>
           Report received. Thank you for letting us know.
@@ -231,17 +202,13 @@ export function MarketplaceSafety({ listing }: { listing: MarketplaceListing }) 
       {open ? (
         <>
           {reasons.map(([value, title]) => (
-            <Pressable
+            <RadioRow
               key={value}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: reason === value }}
+              title={title}
+              selected={reason === value}
               disabled={!!action.busy}
               onPress={() => setReason(value)}
-              style={[s.row, { minHeight: 44 }]}
-            >
-              <Text style={{ color: colors.accent }}>{reason === value ? '●' : '○'}</Text>
-              <Text style={s.label}>{title}</Text>
-            </Pressable>
+            />
           ))}
           <Field
             label="Anything else we should know?"

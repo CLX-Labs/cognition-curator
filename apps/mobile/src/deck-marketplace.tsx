@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from './store';
 import { useProfile } from './profile';
@@ -19,9 +19,9 @@ import {
   MarketplaceToggle,
   MarketplaceUsageConsent,
 } from './marketplace-ui';
-import { Button, Panel, Text, colors, s } from './ui';
+import { Button, Panel, Row, Text, colors, s } from './ui';
 import { type SharedDeckSummary } from '@recollect/contracts';
-import { DeckArtwork } from './brand-patterns';
+import { DeckCover } from './deck-cover';
 
 export default function DeckMarketplace({ deckId }: { deckId: string }) {
   const { data, repository, sync } = useStore();
@@ -154,20 +154,15 @@ export default function DeckMarketplace({ deckId }: { deckId: string }) {
     if (changed) await result.refresh();
   }
   return (
-    <Panel style={{ padding: 18 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel="Marketplace settings for this deck"
+    <Panel>
+      <Row
+        icon="external"
+        title="Marketplace"
+        detail="Publish a copy anyone can download."
+        label="Marketplace settings for this deck"
+        expanded={open}
         onPress={() => setOpen((value) => !value)}
-        style={[s.between, { minHeight: 44 }]}
-      >
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={s.sectionTitle}>Marketplace</Text>
-          <Text style={s.caption}>Share an idea beyond your circle.</Text>
-        </View>
-        <Text style={{ color: colors.accent, fontSize: 22 }}>{open ? '−' : '+'}</Text>
-      </Pressable>
+      />
       {open && (
         <>
           <MarketplaceFeedback
@@ -180,7 +175,7 @@ export default function DeckMarketplace({ deckId }: { deckId: string }) {
           />
           {!!copy && (
             <>
-              <Text style={s.eyebrow}>DOWNLOADED COPY / VERSION {copy.version}</Text>
+              <Text style={s.label}>Downloaded copy, version {copy.version}</Text>
               <Text style={s.caption}>
                 This is your independent copy. Later publisher changes do not replace your cards.
               </Text>
@@ -290,13 +285,7 @@ export default function DeckMarketplace({ deckId }: { deckId: string }) {
               </Text>
               {!!reviewedDeck && !pendingPublication && (
                 <View style={[s.row, { alignItems: 'center', gap: 16 }]}>
-                  <DeckArtwork
-                    id={reviewedDeck.id}
-                    color={reviewedDeck.color}
-                    icon={reviewedDeck.icon}
-                    imageDataUrl={reviewedDeck.imageDataUrl}
-                    size={96}
-                  />
+                  <DeckCover deck={reviewedDeck} width={112} />
                   <View style={{ flex: 1, gap: 5 }}>
                     <Text style={s.label}>Cover in this snapshot</Text>
                     <Text style={s.caption}>

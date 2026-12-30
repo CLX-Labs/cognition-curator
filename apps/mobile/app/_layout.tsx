@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -8,39 +8,41 @@ import { StoreProvider, useStore } from '../src/store';
 import Login from '../src/login';
 import { colors, s, Text } from '../src/ui';
 import { AppUpdateProvider, UpdateNotice } from '../src/app-updates';
-import { TypographyContext } from '../src/brand';
+import { fonts, TypographyContext } from '../src/brand';
 import { ProfileProvider } from '../src/profile';
 import { AccountDeletionRecoveryScreen } from '../src/account-deletion';
 import TokenPurchaseObserver from '../src/token-purchase-observer';
-import manropeRegular from '../assets/fonts/Manrope-Regular.ttf';
-import manropeSemibold from '../assets/fonts/Manrope-SemiBold.ttf';
-import manropeBold from '../assets/fonts/Manrope-Bold.ttf';
-import manropeExtraBold from '../assets/fonts/Manrope-ExtraBold.ttf';
-import instrumentSerifItalic from '../assets/fonts/InstrumentSerif-Italic.ttf';
+import LaunchScreen from '../src/launch-screen';
+import archivoRegular from '../assets/fonts/Archivo-Regular.ttf';
+import archivoMedium from '../assets/fonts/Archivo-Medium.ttf';
+import archivoBold from '../assets/fonts/Archivo-Bold.ttf';
+import archivoExtraBold from '../assets/fonts/Archivo-ExtraBold.ttf';
+import archivoDisplay from '../assets/fonts/ArchivoDisplay-ExtraBold.ttf';
+import archivoAnswer from '../assets/fonts/ArchivoAnswer-ExtraBold.ttf';
+import archivoPoster from '../assets/fonts/ArchivoPoster-ExtraBold.ttf';
 
 const brandFonts = {
-  'Manrope-Regular': manropeRegular,
-  'Manrope-SemiBold': manropeSemibold,
-  'Manrope-Bold': manropeBold,
-  'Manrope-ExtraBold': manropeExtraBold,
-  'InstrumentSerif-Italic': instrumentSerifItalic,
+  [fonts.regular]: archivoRegular,
+  [fonts.medium]: archivoMedium,
+  [fonts.bold]: archivoBold,
+  [fonts.extraBold]: archivoExtraBold,
+  [fonts.display]: archivoDisplay,
+  [fonts.answer]: archivoAnswer,
+  [fonts.poster]: archivoPoster,
 };
 
 export const unstable_settings = { initialRouteName: '(tabs)' };
 
 function AppNavigation() {
   const { ready, session, initializationError, repository, deletionRecovery } = useStore();
-  if (!ready)
-    return (
-      <View style={[s.safe, { alignItems: 'center', justifyContent: 'center' }]}>
-        <ActivityIndicator color={colors.ink} />
-      </View>
-    );
+  if (!ready) return <LaunchScreen />;
   if (deletionRecovery && !deletionRecovery.localCleared) return <AccountDeletionRecoveryScreen />;
   if (initializationError)
     return (
-      <View style={[s.safe, { padding: 32, justifyContent: 'center', gap: 14 }]}>
-        <Text style={s.sectionTitle}>Your library needs attention</Text>
+      <View style={[s.safe, { padding: 20, justifyContent: 'center', gap: 14 }]}>
+        <Text accessibilityRole="header" style={s.title}>
+          Your library needs attention
+        </Text>
         <Text style={s.body}>{initializationError}</Text>
         <Text style={s.body}>
           Your stored data has been preserved. Close and reopen the app to retry.
@@ -48,13 +50,7 @@ function AppNavigation() {
       </View>
     );
   if (!session) return <Login />;
-  if (!repository)
-    return (
-      <View style={[s.safe, { alignItems: 'center', justifyContent: 'center' }]}>
-        <ActivityIndicator color={colors.ink} />
-        <Text style={s.body}>Opening your library…</Text>
-      </View>
-    );
+  if (!repository) return <LaunchScreen message="Opening your library…" />;
   return (
     <Stack
       key={session.user.id}
@@ -87,13 +83,7 @@ export default function RootLayout() {
               <TokenPurchaseObserver />
               <StatusBar style="dark" />
               <View style={{ flex: 1 }}>
-                {fontsLoaded || fontError ? (
-                  <AppNavigation />
-                ) : (
-                  <View style={[s.safe, { alignItems: 'center', justifyContent: 'center' }]}>
-                    <ActivityIndicator color={colors.accent} />
-                  </View>
-                )}
+                {fontsLoaded || fontError ? <AppNavigation /> : <LaunchScreen />}
                 <UpdateNotice />
               </View>
             </AppUpdateProvider>

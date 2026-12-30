@@ -49,14 +49,12 @@ export default function FriendScreen() {
   return (
     <Screen
       title={friend?.name ?? 'Friend'}
-      eyebrow="YOUR CONNECTION"
       leading={<Back label="Friends" onPress={() => router.dismissTo('/friends')} />}
       action={
         friend ? (
           <Avatar name={friend.name} photoDataUrl={friend.photoDataUrl} size={56} />
         ) : undefined
       }
-      subtitle={friend ? 'Shared decks, personal learning journeys.' : undefined}
     >
       <CommunityFeedback
         loading={community.loading}
@@ -80,7 +78,7 @@ export default function FriendScreen() {
         <>
           {visibleRecall ? (
             <Panel tint>
-              <Text style={s.sectionTitle}>See what is sticking.</Text>
+              <Text style={s.sectionTitle}>Shared recall</Text>
               <Text style={s.body}>
                 Explore {friend.name}’s card-by-card recall, repeat struggles, and review history
                 across the shared decks they have enabled.
@@ -100,7 +98,7 @@ export default function FriendScreen() {
             </Panel>
           ) : (
             <Panel>
-              <Text style={s.sectionTitle}>Learning stays personal.</Text>
+              <Text style={s.sectionTitle}>Recall is private for now</Text>
               <Text style={s.body}>
                 {friend.name} can enable detailed recall separately for each shared deck. Accept a
                 shared deck to start learning together.
@@ -116,13 +114,13 @@ export default function FriendScreen() {
             />
           )}
           <View style={s.between}>
-            <Text style={s.sectionTitle}>Your shared decks</Text>
+            <Text style={s.sectionTitle}>Shared decks</Text>
             <Text style={s.caption}>{shares.length}</Text>
           </View>
           {!shares.length && (
             <Empty
               title="Share your first deck"
-              detail="Open a deck in your library, choose Share this deck, and select your friend."
+              detail="Open a deck’s options, choose Share this deck, and select your friend."
               action={
                 <Button
                   title="Choose a deck"
@@ -132,14 +130,18 @@ export default function FriendScreen() {
               }
             />
           )}
-          {shares.map((share) => (
-            <SharedDeckSummary
-              key={share.id}
-              share={share}
-              ownerId={community.ownerId!}
-              onPress={() => setPreviewId(share.id)}
-            />
-          ))}
+          {!!shares.length && (
+            <View style={[s.list, { marginTop: -12 }]}>
+              {shares.map((share) => (
+                <SharedDeckSummary
+                  key={share.id}
+                  share={share}
+                  ownerId={community.ownerId!}
+                  onPress={() => setPreviewId(share.id)}
+                />
+              ))}
+            </View>
+          )}
           <Text style={s.caption}>
             You each control your recall visibility. Turning it off removes your friend’s access to
             past and future reviews immediately. Editing a copied card makes its new content

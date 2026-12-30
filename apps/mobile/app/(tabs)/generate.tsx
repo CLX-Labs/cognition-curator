@@ -13,16 +13,35 @@ import {
   GENERATION_KEY,
   type GenerationWorkflow,
 } from '../../src/generation';
-import { Back, Button, Field, Panel, Screen, colors, s, Text } from '../../src/ui';
+import {
+  Back,
+  Button,
+  Choices,
+  Field,
+  Panel,
+  RadioRow,
+  Screen,
+  TopicInput,
+  colors,
+  fonts,
+  s,
+  Text,
+} from '../../src/ui';
 import { useAppActive, usePolling } from '../../src/polling';
-import { BrandPattern } from '../../src/brand-patterns';
+import { AUTOMATIC_ICON, coverFor } from '../../src/covers';
+import { CoverEditor } from '../../src/cover-editor';
+import { DeckCover } from '../../src/deck-cover';
+import { plural } from '../../src/forecast';
+import { Icon } from '../../src/icon';
+import { Sheet } from '../../src/sheet';
+import { starterColor } from '../../src/starter-topics';
 import { AIPermissionPanel, useAIConsent } from '../../src/ai-consent-ui';
-import { GenerationTokenNotice } from '../../src/tokens-ui';
+import { TokenCount, useTokenWallet } from '../../src/tokens-ui';
 
 export default function GenerateScreen() {
   const focused = useIsFocused();
   const active = useAppActive();
-  const params = useLocalSearchParams<{ deckId?: string; fromDeck?: string }>();
+  const params = useLocalSearchParams<{ deckId?: string; fromDeck?: string; topic?: string }>();
   const { repository, data, sync, refresh } = useStore();
   const consent = useAIConsent(repository);
   const [deckId, setDeckId] = useState(params.deckId ?? '');
@@ -35,7 +54,12 @@ export default function GenerateScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requestedDeck, setRequestedDeck] = useState<string | null>(null);
-  const [choosingDeck, setChoosingDeck] = useState(false);
+  const [choosingDeck, setChoosingDeck] = useState<'suggest' | 'write' | null>(null);
+  // Fixed before the deck exists, so the preview and the saved deck share a cover.
+  const [draftId, setDraftId] = useState(() => repository?.newId() ?? '');
+  const [draftColor, setDraftColor] = useState<string | null>(null);
+  const [draftIcon, setDraftIcon] = useState(AUTOMATIC_ICON);
+  const [editingCover, setEditingCover] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const current = useRef<GenerationWorkflow | null>(null);
@@ -45,6 +69,8 @@ export default function GenerateScreen() {
   const inFlight = useRef(false);
   const live = (epoch: number) => mounted.current && scope.current === epoch;
   const destination = data.decks.find((deck) => deck.id === (state?.request.deckId ?? deckId));
+  const draftCover = { id: draftId, name: prompt.trim(), color: draftColor, icon: draftIcon };
+  const wallet = useTokenWallet(state?.accepted ? 'accepted' : state?.job?.id).wallet;
   const destinationName = destination?.name ?? state?.newDeck?.name ?? 'your deck';
   const incomingName = data.decks.find((deck) => deck.id === requestedDeck)?.name ?? 'this deck';
 
@@ -115,7 +141,7 @@ export default function GenerateScreen() {
       if (!current.current) {
         setDeckId('');
         setNewDeck(false);
-        setChoosingDeck(true);
+        setChoosingDeck('suggest');
       }
       setError('This deck is no longer in your library. Choose another destination.');
       return;
@@ -127,8 +153,21 @@ export default function GenerateScreen() {
     setDeckId(deck.id);
     setNewDeck(false);
     if (!current.current) setPrompt(deck.name);
-    setChoosingDeck(false);
+    setChoosingDeck(null);
   }, [loaded, params.deckId, params.fromDeck, data.decks]);
+
+  // A starter poster on Today opens here with its topic filled in.
+  useEffect(() => {
+    if (!loaded || !params.topic) return;
+    const topic = params.topic;
+    router.setParams({ topic: undefined });
+    if (current.current) return;
+    setFromDeck(false);
+    setNewDeck(true);
+    setPrompt(topic);
+    setDraftColor(starterColor(topic) ?? null);
+    setDraftIcon(AUTOMATIC_ICON);
+  }, [loaded, params.topic]);
 
   const resume = useCallback(
     async (poll = false) => {
@@ -198,7 +237,8 @@ export default function GenerateScreen() {
     setError(null);
     try {
       const creatingDeck = !replacement && newDeck;
-      const destinationId = replacement?.deckId ?? (creatingDeck ? repository.newId() : deckId);
+      const destinationId =
+        replacement?.deckId ?? (creatingDeck ? draftId || repository.newId() : deckId);
       const topic = (replacement?.topic ?? prompt).trim();
       const request = generationRequestSchema.parse({
         operationId: repository.newId(),
@@ -221,8 +261,9 @@ export default function GenerateScreen() {
                 id: destinationId,
                 name: topic.slice(0, 200),
                 description: '',
-                color: colors.yellow,
-                icon: '📚',
+                // Keep the colour that was on screen, even if the name changes later.
+                color: coverFor({ ...draftCover, id: destinationId, name: topic }).palette.ground,
+                icon: draftIcon,
                 isSilenced: false,
                 silencedUntil: null,
               },
@@ -246,6 +287,11 @@ export default function GenerateScreen() {
       setDeckId(destinationId);
       setPrompt(topic);
       setNewDeck(creatingDeck);
+      if (creatingDeck) {
+        setDraftId(repository.newId());
+        setDraftColor(null);
+        setDraftIcon(AUTOMATIC_ICON);
+      }
       await prepareGeneration(repository, pending, sync);
       await refresh();
       const next = await fetchGeneration(repository, pending);
@@ -379,26 +425,18 @@ export default function GenerateScreen() {
       .filter((card) => !state.job!.acceptedCandidateIds.includes(card.id))
       .map((card) => card.id) ?? [];
   const working = !!state && (!state.job || ['queued', 'running'].includes(state.job.status));
+  const composing = loaded && !state;
+  function writeCard() {
+    if (!newDeck && destination)
+      router.push({ pathname: '/cards/[id]', params: { id: 'new', deckId: destination.id } });
+    else if (data.decks.length) setChoosingDeck('write');
+    else router.push('/decks/new');
+  }
   return (
     <Screen
-      title={
-        state?.accepted
-          ? 'Your deck is growing'
-          : ready
-            ? 'Choose your cards'
-            : newDeck && !state
-              ? 'Create a deck'
-              : 'Grow your deck'
-      }
-      eyebrow="02 / FOLLOW YOUR CURIOSITY"
-      action={<BrandPattern variant="flow" width={64} height={64} />}
-      subtitle={
-        state
-          ? destinationName
-          : newDeck
-            ? 'A topic becomes a set of cards you can practice.'
-            : 'Fresh suggestions, ready for your review.'
-      }
+      title={state?.accepted ? 'Added' : ready ? 'Choose your cards' : 'Create'}
+      action={<TokenCount wallet={wallet} />}
+      subtitle={state ? destinationName : undefined}
       leading={
         fromDeck && !requestedDeck ? (
           <Back
@@ -409,26 +447,20 @@ export default function GenerateScreen() {
       }
       footer={
         ready ? (
-          <View style={{ gap: 8 }}>
-            <Text style={[s.caption, { textAlign: 'center' }]}>
-              {selectedCount} selected · {destinationName}
-            </Text>
-            <Button
-              title={
-                state.acceptance
-                  ? 'Retry adding ' + selectionLabel
-                  : 'Add ' + selectionLabel + ' to deck'
-              }
-              loading={busy}
-              disabled={!selectedCount}
-              onPress={() => void accept()}
-            />
-          </View>
+          <Button
+            title={
+              state.acceptance
+                ? 'Retry adding ' + selectionLabel
+                : 'Add ' + selectionLabel + ' to deck'
+            }
+            loading={busy}
+            disabled={!selectedCount}
+            onPress={() => void accept()}
+          />
         ) : undefined
       }
     >
-      <AIPermissionPanel consent={consent} />
-      <GenerationTokenNotice refreshKey={state?.accepted ? 'accepted' : state?.job?.id} />
+      {!composing && <AIPermissionPanel consent={consent} />}
       {!loaded && !error && <ActivityIndicator color={colors.ink} />}
       {requestedDeck && state && (
         <Panel tint>
@@ -479,8 +511,10 @@ export default function GenerateScreen() {
         </Panel>
       )}
       {error && (
-        <Panel style={{ borderColor: colors.danger }}>
-          <Text style={{ color: colors.danger, lineHeight: 21 }}>{error}</Text>
+        <Panel>
+          <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
+            {error}
+          </Text>
           {state && !state.accepted && !ready && (
             <Button
               title="Retry saved request"
@@ -497,160 +531,170 @@ export default function GenerateScreen() {
           )}
         </Panel>
       )}
-      {loaded && !state && (
+      {composing && (
         <>
-          {!fromDeck && (
-            <View style={s.row}>
-              <View style={{ flex: 1 }}>
-                <Button
-                  title="New deck"
-                  size="compact"
-                  variant={newDeck ? 'primary' : 'secondary'}
-                  disabled={busy}
-                  onPress={() => {
-                    setNewDeck(true);
-                    setPrompt('');
-                    setChoosingDeck(false);
-                  }}
+          <View style={{ flexDirection: 'row', gap: 18 }}>
+            <DeckCover
+              deck={
+                newDeck
+                  ? { ...draftCover, name: draftCover.name || 'Your topic' }
+                  : (destination ?? { id: deckId, name: 'Choose a deck' })
+              }
+              width={148}
+              height={196}
+            />
+            <View style={{ flex: 1, justifyContent: 'space-between', gap: 8 }}>
+              <View>
+                <Text style={s.body}>Topic</Text>
+                <TopicInput
+                  value={prompt}
+                  editable={!busy}
+                  onChangeText={setPrompt}
+                  placeholder={newDeck ? 'French verbs' : (destination?.name ?? 'Choose a topic')}
+                  accessibilityHint={
+                    newDeck
+                      ? 'This also becomes the deck’s title.'
+                      : 'Keep the deck’s topic, or narrow it to something specific.'
+                  }
+                  maxLength={newDeck ? 200 : 20000}
                 />
               </View>
-              <View style={{ flex: 1 }}>
-                <Button
-                  title="Add to a deck"
-                  size="compact"
-                  variant={!newDeck ? 'primary' : 'secondary'}
-                  disabled={busy || !data.decks.length}
-                  onPress={() => {
-                    setNewDeck(false);
-                    setChoosingDeck(true);
-                    const first = data.decks.find((deck) => deck.id === deckId) ?? data.decks[0];
-                    if (first) {
-                      setDeckId(first.id);
-                      setPrompt(first.name);
-                    }
-                  }}
-                />
-              </View>
-            </View>
-          )}
-          {!newDeck && (
-            <Panel style={{ padding: 16 }}>
-              <View style={s.between}>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={s.caption}>ADDING CARDS TO</Text>
-                  <Text style={s.sectionTitle}>
-                    {destination?.icon ?? '📚'} {destination?.name ?? 'Choose a deck'}
-                  </Text>
+              {newDeck ? (
+                <View style={{ alignSelf: 'flex-start', marginLeft: -10 }}>
+                  <Button
+                    title="Edit cover"
+                    icon="pencil"
+                    size="compact"
+                    variant="ghost"
+                    disabled={busy}
+                    onPress={() => setEditingCover(true)}
+                  />
                 </View>
-                <Button
-                  title={choosingDeck ? 'Done' : 'Change'}
-                  size="compact"
-                  variant="ghost"
-                  disabled={busy}
-                  onPress={() => setChoosingDeck(!choosingDeck)}
-                />
-              </View>
-              {choosingDeck && (
-                <View style={{ gap: 6 }}>
-                  {data.decks.map((deck) => (
-                    <Pressable
-                      key={deck.id}
-                      disabled={busy}
-                      onPress={() => {
-                        setDeckId(deck.id);
-                        setPrompt(deck.name);
-                        setChoosingDeck(false);
-                      }}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: deckId === deck.id }}
-                      style={{
-                        minHeight: 44,
-                        paddingVertical: 10,
-                        paddingHorizontal: 12,
-                        borderRadius: 10,
-                        backgroundColor: deckId === deck.id ? colors.yellow : colors.background,
-                      }}
-                    >
-                      <Text style={s.label}>
-                        {deck.icon} {deck.name}
-                        {deckId === deck.id ? '  ✓' : ''}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+              ) : (
+                <Text style={s.caption}>
+                  Adding cards to {destination?.name ?? 'a deck you choose'}.
+                </Text>
               )}
-            </Panel>
-          )}
-          <Field
-            label={newDeck ? 'What would you like to learn?' : 'What should the new cards cover?'}
-            hint={
-              newDeck
-                ? 'This becomes your deck title.'
-                : 'Keep the deck topic or narrow it to something specific.'
-            }
-            value={prompt}
-            editable={!busy}
-            onChangeText={setPrompt}
-            placeholder={
-              newDeck ? 'e.g. French verbs, World history' : (destination?.name ?? 'Choose a topic')
-            }
-            maxLength={newDeck ? 200 : 20000}
-            multiline={!newDeck}
-            style={!newDeck ? { minHeight: 86 } : undefined}
-          />
-          <View style={{ gap: 10 }}>
-            <Text style={s.label}>How many cards?</Text>
-            <View style={[s.row, { gap: 8 }]}>
-              {[5, 6, 7, 8, 9, 10].map((value) => (
-                <Pressable
-                  key={value}
-                  disabled={busy}
-                  onPress={() => setCount(value)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={value + ' cards'}
-                  accessibilityState={{ checked: count === value }}
-                  style={{
-                    flex: 1,
-                    minHeight: 44,
-                    borderRadius: 12,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: count === value ? colors.ink : colors.paper,
-                    borderWidth: 1,
-                    borderColor: count === value ? colors.ink : colors.line,
-                  }}
-                >
-                  <Text style={[s.label, { color: count === value ? '#fff' : colors.ink }]}>
-                    {value}
-                  </Text>
-                </Pressable>
-              ))}
             </View>
           </View>
-          <Button
-            title="Suggest cards"
-            loading={busy}
-            disabled={(!newDeck && !deckId) || !prompt.trim() || !consent.allowed}
-            onPress={() => void create()}
-          />
-          <Text style={[s.caption, { textAlign: 'center' }]}>
-            Review the suggestions before adding them. AI can make mistakes.
-          </Text>
-          {newDeck && (
+          {!fromDeck && (
+            <View style={{ gap: 10 }}>
+              <Text style={s.label}>Save to</Text>
+              <Choices
+                options={[
+                  { value: 'new', title: 'New deck' },
+                  { value: 'existing', title: 'Existing deck', disabled: !data.decks.length },
+                ]}
+                selected={newDeck ? 'new' : 'existing'}
+                disabled={busy}
+                onSelect={(value) => {
+                  if (value === 'existing') return setChoosingDeck('suggest');
+                  if (!newDeck) setPrompt('');
+                  setNewDeck(true);
+                }}
+              />
+            </View>
+          )}
+          <View style={{ gap: 10 }}>
+            <Text style={s.label}>How many cards</Text>
+            <Choices<number>
+              role="radio"
+              options={[5, 6, 7, 8, 9, 10].map((value) => ({
+                value,
+                title: String(value),
+                label: value + ' cards',
+              }))}
+              selected={count}
+              disabled={busy}
+              onSelect={(value) => setCount(value)}
+            />
+          </View>
+          <AIPermissionPanel consent={consent} />
+          <View style={{ gap: 12 }}>
             <Button
-              title="Create an empty deck instead"
+              title={'Suggest ' + count + ' cards'}
+              loading={busy}
+              disabled={(!newDeck && !deckId) || !prompt.trim() || !consent.allowed}
+              onPress={() => void create()}
+            />
+            <Text style={[s.caption, { fontSize: 15, lineHeight: 21, textAlign: 'center' }]}>
+              Choose which to keep before anything is saved. AI can make mistakes.
+              {wallet?.enabled ? ' 1 token if you keep any.' : ''}
+            </Text>
+          </View>
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              marginHorizontal: -10,
+              marginTop: -8,
+            }}
+          >
+            <Button
+              title="Write a card"
+              icon="pencil"
               size="compact"
               variant="ghost"
+              disabled={busy}
+              onPress={writeCard}
+            />
+            <Button
+              title="Start an empty deck"
+              icon="plus"
+              size="compact"
+              variant="ghost"
+              disabled={busy}
               onPress={() => router.push('/decks/new')}
             />
-          )}
+          </View>
+          <Sheet
+            open={choosingDeck !== null}
+            title={choosingDeck === 'write' ? 'Write a card in' : 'Add suggestions to'}
+            onClose={() => setChoosingDeck(null)}
+          >
+            <View>
+              {data.decks.map((deck) => (
+                <RadioRow
+                  key={deck.id}
+                  title={deck.name}
+                  selected={choosingDeck === 'suggest' && !newDeck && deckId === deck.id}
+                  disabled={busy}
+                  media={<DeckCover deck={deck} width={36} />}
+                  onPress={() => {
+                    setChoosingDeck(null);
+                    if (choosingDeck === 'write') {
+                      router.push({
+                        pathname: '/cards/[id]',
+                        params: { id: 'new', deckId: deck.id },
+                      });
+                      return;
+                    }
+                    setNewDeck(false);
+                    setDeckId(deck.id);
+                    setPrompt(deck.name);
+                  }}
+                />
+              ))}
+            </View>
+          </Sheet>
+          <Sheet open={editingCover} title="Cover" onClose={() => setEditingCover(false)}>
+            <View style={{ alignItems: 'center' }}>
+              <DeckCover
+                deck={{ ...draftCover, name: draftCover.name || 'Your topic' }}
+                width={132}
+                height={174}
+              />
+            </View>
+            <CoverEditor deck={draftCover} onColor={setDraftColor} onIcon={setDraftIcon} />
+          </Sheet>
         </>
       )}
       {working && (
         <Panel tint>
           <View style={s.row}>
             {!error && <ActivityIndicator color={colors.ink} />}
-            <Text style={s.sectionTitle}>
+            <Text style={[s.sectionTitle, { flex: 1 }]}>
               {error
                 ? 'Request paused'
                 : state.job?.status === 'queued'
@@ -687,7 +731,7 @@ export default function GenerateScreen() {
       )}
       {(state?.job?.status === 'failed' || state?.job?.status === 'canceled') && (
         <Panel>
-          <Text style={s.sectionTitle}>Let’s try another set</Text>
+          <Text style={s.sectionTitle}>These suggestions did not finish</Text>
           <Text style={s.body}>{state.job.error?.message ?? 'This request was canceled.'}</Text>
           <Button
             title="Try this topic again"
@@ -713,7 +757,9 @@ export default function GenerateScreen() {
       {ready && state && (
         <>
           <View style={s.between}>
-            <Text style={s.caption}>Choose cards to keep. Edit any suggestion.</Text>
+            <Text style={[s.body, { flex: 1 }]}>
+              {selectedCount} of {plural(selectableIds.length, 'card')} selected
+            </Text>
             <Button
               title={selectedCount === selectableIds.length ? 'Clear all' : 'Select all'}
               size="compact"
@@ -736,10 +782,13 @@ export default function GenerateScreen() {
             return (
               <Panel
                 key={candidate.id}
+                tint={selected}
                 style={{
-                  padding: 18,
-                  borderColor: selected ? colors.accent : colors.line,
-                  backgroundColor: selected ? colors.paper : colors.background,
+                  gap: 8,
+                  padding: 16,
+                  borderRadius: 16,
+                  borderWidth: 2,
+                  borderColor: selected ? colors.ink : colors.line,
                 }}
               >
                 <Pressable
@@ -758,22 +807,21 @@ export default function GenerateScreen() {
                   style={[s.between, { minHeight: 44 }]}
                 >
                   <Text style={s.caption}>
-                    {String(index + 1).padStart(2, '0')} ·{' '}
-                    {alreadySaved ? 'Already added' : selected ? 'Selected' : 'Not selected'}
+                    {alreadySaved ? 'Already added' : selected ? 'Keeping' : 'Not keeping'}
                   </Text>
                   <View
                     style={{
-                      width: 26,
-                      height: 26,
+                      width: 28,
+                      height: 28,
                       borderRadius: 8,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: selected ? colors.ink : colors.paper,
-                      borderWidth: 1,
-                      borderColor: selected ? colors.ink : colors.muted,
+                      backgroundColor: selected ? colors.ink : colors.background,
+                      borderWidth: 2,
+                      borderColor: selected ? colors.ink : colors.faint,
                     }}
                   >
-                    <Text style={{ color: '#fff', fontWeight: '800' }}>{selected ? '✓' : ''}</Text>
+                    {selected && <Icon name="check" size={18} color={colors.onInk} />}
                   </View>
                 </Pressable>
                 {editing ? (
@@ -832,18 +880,21 @@ export default function GenerateScreen() {
                   </>
                 ) : (
                   <>
-                    <Text style={[s.sectionTitle, { fontSize: 18, lineHeight: 25 }]}>
+                    <Text style={{ fontFamily: fonts.answer, fontSize: 24, lineHeight: 28 }}>
                       {candidate.front}
                     </Text>
                     <Text style={[s.body, { color: colors.ink }]}>{candidate.back}</Text>
                     {!!candidate.hint && <Text style={s.caption}>Hint: {candidate.hint}</Text>}
-                    <Button
-                      title="Edit card"
-                      size="compact"
-                      variant="ghost"
-                      disabled={locked}
-                      onPress={() => setEditingId(candidate.id)}
-                    />
+                    <View style={{ alignSelf: 'flex-start', marginLeft: -10 }}>
+                      <Button
+                        title="Edit card"
+                        icon="pencil"
+                        size="compact"
+                        variant="ghost"
+                        disabled={locked}
+                        onPress={() => setEditingId(candidate.id)}
+                      />
+                    </View>
                   </>
                 )}
               </Panel>
@@ -857,9 +908,17 @@ export default function GenerateScreen() {
         </>
       )}
       {state?.accepted && (
-        <Panel tint>
-          <Text style={s.sectionTitle}>{selectionLabel} added</Text>
-          <Text style={s.body}>Ready to practice in {destinationName}.</Text>
+        <Panel>
+          <View style={{ alignItems: 'center', gap: 14 }}>
+            <DeckCover
+              deck={
+                destination ?? state.newDeck ?? { id: state.request.deckId, name: destinationName }
+              }
+              width={148}
+              height={196}
+            />
+            <Text style={s.sectionTitle}>{selectionLabel} added</Text>
+          </View>
           <Button
             title="Open deck"
             disabled={busy}

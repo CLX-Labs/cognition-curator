@@ -1,26 +1,36 @@
 import { createContext } from 'react';
-import { Platform } from 'react-native';
 
+/** Interface tokens. Deck colours live in covers.ts. */
 export const colors = {
-  background: '#F0EEE6',
-  paper: '#FAF9F5',
-  ink: '#20221E',
-  muted: '#65685F',
-  accent: '#343AE7',
-  pale: '#E9E7FB',
-  yellow: '#E7ED9B',
-  lilac: '#DDD9E8',
-  line: '#D4D2C9',
-  danger: '#A43232',
+  background: '#FFFFFF',
+  surface: '#EFEFEC',
+  surfaceStrong: '#E6E6E3',
+  bar: '#CFCFCB',
+  line: '#E3E3DF',
+  ink: '#111111',
+  muted: '#555555',
+  faint: '#757575',
+  onInk: '#FFFFFF',
+  onInkMuted: '#D0D0D0',
+  accent: '#1D47C9',
+  danger: '#B42318',
 };
 
+export const radius = { cover: 6, control: 12, action: 14, sheet: 22 };
+export const gutter = 20;
+
+/** Static Archivo instances; see assets/fonts/README.md. */
 export const fonts = {
-  regular: 'Manrope-Regular',
-  semibold: 'Manrope-SemiBold',
-  bold: 'Manrope-Bold',
-  extraBold: 'Manrope-ExtraBold',
-  editorial: 'InstrumentSerif-Italic',
-  mono: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  regular: 'Archivo-Regular',
+  medium: 'Archivo-Medium',
+  bold: 'Archivo-Bold',
+  extraBold: 'Archivo-ExtraBold',
+  /** Wide. Screen titles. */
+  display: 'ArchivoDisplay-ExtraBold',
+  /** Slightly condensed. Answers, figures and rating labels. */
+  answer: 'ArchivoAnswer-ExtraBold',
+  /** Condensed. Covers and questions. */
+  poster: 'ArchivoPoster-ExtraBold',
 };
 
 export const TypographyContext = createContext(false);

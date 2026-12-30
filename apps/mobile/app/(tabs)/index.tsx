@@ -1,193 +1,222 @@
-import React from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
-import { useStore } from '../../src/store';
-import { dueCards } from '../../src/repository';
-import { BrandHeader, Button, Empty, Panel, Screen, colors, s, Text } from '../../src/ui';
-import { ReleaseStamp } from '../../src/release-panel';
-import { useProfile } from '../../src/profile';
+import type { Deck } from '@recollect/contracts';
 import Avatar from '../../src/avatar';
-import { BrandPattern, DeckArtwork } from '../../src/brand-patterns';
-import { MarketplaceEntry } from '../../src/marketplace-ui';
-import { CategoryReviewRows } from '../../src/review-settings-ui';
+import { colors } from '../../src/brand';
+import {
+  dueDayLabel,
+  dueForecast,
+  nextDueByDeck,
+  nextReviewText,
+  plural,
+} from '../../src/forecast';
+import { useProfile } from '../../src/profile';
+import { ReleaseStamp } from '../../src/release-panel';
+import { dueCards, type LocalSnapshot } from '../../src/repository';
+import { Shelf, ShelfDeck } from '../../src/shelf';
+import StarterShelf from '../../src/starter-shelf';
+import { useStore } from '../../src/store';
+import { Button, Row, Screen, Text, s } from '../../src/ui';
 
-export default function Home() {
+export default function Today() {
   const { data } = useStore();
   const { profile } = useProfile();
+  const { width } = useWindowDimensions();
+  const coverWidth = Math.min(252, Math.round(width * 0.65));
   const due = dueCards(data);
   const today = new Date().toDateString();
-  const todayReviews = data.reviews.filter((r) => new Date(r.reviewedAt).toDateString() === today);
-  const name = profile.name.split(' ')[0] || 'there';
+  const reviewedToday = data.reviews.filter(
+    (review) => new Date(review.reviewedAt).toDateString() === today,
+  ).length;
+  const name = profile.name.split(' ')[0];
+  const next = nextDueByDeck(data);
+  const soonest = Math.min(...next.values());
+  const counts = (deck: Deck) => ({
+    cards: data.cards.filter((card) => card.deckId === deck.id).length,
+    due: due.filter((card) => card.deckId === deck.id).length,
+  });
+  const decks = data.decks
+    .map((deck) => ({ deck, ...counts(deck) }))
+    .filter((item) => !due.length || item.due)
+    .sort(
+      (a, b) =>
+        b.due - a.due ||
+        (next.get(a.deck.id) ?? Infinity) - (next.get(b.deck.id) ?? Infinity) ||
+        a.deck.name.localeCompare(b.deck.name),
+    )
+    .slice(0, 20);
+  const firstRun = !data.decks.length;
   return (
     <Screen
-      leading={<BrandHeader />}
-      title={'Hey, ' + name + '.'}
-      eyebrow={new Date().toLocaleDateString(undefined, {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-      })}
-      subtitle="A few minutes for what matters."
+      title={(firstRun ? 'Welcome' : 'Hi') + (name ? ', ' + name : '')}
+      subtitle={
+        firstRun
+          ? 'Start with something you want to remember.'
+          : due.length
+            ? 'Pick a deck, or review everything below.'
+            : !data.cards.length
+              ? 'Your deck is ready for its first cards.'
+              : Number.isFinite(soonest)
+                ? 'All caught up. ' + nextReviewText(soonest) + '.'
+                : 'All caught up. Practice any deck whenever you like.'
+      }
       action={
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Open your account"
           onPress={() => router.navigate('/profile')}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: colors.yellow,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          style={({ pressed }) => [
+            { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+            pressed && s.pressed,
+          ]}
         >
-          <Avatar name={profile.name} photoDataUrl={profile.photoDataUrl} size={44} />
+          <Avatar name={profile.name} photoDataUrl={profile.photoDataUrl} size={40} />
         </Pressable>
       }
     >
-      <Panel tint>
-        <View style={s.between}>
-          <View style={s.pill}>
-            <Text style={s.pillText}>DAILY REVIEW</Text>
-          </View>
-          <BrandPattern variant="orbit" width={64} height={28} />
-        </View>
-        <Text style={[s.editorial, { fontSize: 42, lineHeight: 46, color: colors.ink }]}>
-          {due.length
-            ? 'Ready when you are.'
-            : data.cards.length
-              ? 'All caught up.'
-              : 'Start with a little curiosity.'}
-        </Text>
-        {!!data.cards.length && (
-          <View style={[s.row, { alignItems: 'center', gap: 16 }]}>
-            <Text style={[s.metric, { fontSize: 64, lineHeight: 72 }]}>
-              {due.length || todayReviews.length}
-            </Text>
-            <Text style={[s.body, { flex: 1, color: colors.ink }]}>
-              {due.length ? 'cards ready\nto review' : 'reviews\ncompleted today'}
-            </Text>
-          </View>
-        )}
-        <Text style={s.body}>
-          {due.length
-            ? 'Bring these ideas back to mind, one card at a time.'
-            : data.cards.length
-              ? 'You are up to date. Practice includes cards that are not due yet.'
-              : 'Choose a subject. Create a few cards. Give what you learn a place to stay.'}
-        </Text>
-        <Button
-          title={
-            due.length
-              ? 'Review ' + due.length + (due.length === 1 ? ' card' : ' cards') + '  →'
-              : data.cards.length
-                ? 'Practice all cards  →'
-                : 'Create your first deck  →'
-          }
-          onPress={() => {
-            if (due.length) router.push('/review');
-            else if (data.cards.length)
-              router.push({ pathname: '/review', params: { practice: 'true' } });
-            else router.navigate('/generate');
-          }}
-        />
-      </Panel>
-      <CategoryReviewRows compact />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Create cards or a deck"
-        onPress={() => router.navigate('/generate')}
-        style={({ pressed }) => [pressed && { opacity: 0.75 }]}
-      >
-        <Panel style={{ gap: 12 }}>
-          <View style={s.between}>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={s.sectionTitle}>Learn something new</Text>
-              <Text style={s.body}>Write a card or let AI get you started.</Text>
-            </View>
-            <View
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 15,
-                backgroundColor: colors.pale,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text style={{ fontSize: 26, color: colors.accent }}>+</Text>
-            </View>
-          </View>
-        </Panel>
-      </Pressable>
-      <View style={s.row}>
-        <View style={{ flex: 1 }}>
-          <Panel>
-            <Text style={s.metric}>{todayReviews.length}</Text>
-            <Text style={s.caption}>Reviews today</Text>
-          </Panel>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Panel>
-            <Text style={s.metric}>{data.cards.length}</Text>
-            <Text style={s.caption}>Cards in your library</Text>
-          </Panel>
-        </View>
-      </View>
-      <View style={s.between}>
-        <Text style={[s.sectionTitle, { flex: 1 }]}>Your decks</Text>
-        <Button
-          title="View all →"
-          size="compact"
-          variant="ghost"
-          onPress={() => router.navigate('/decks')}
-        />
-      </View>
-      {data.decks.length ? (
-        data.decks.slice(0, 3).map((deck) => (
-          <Pressable
-            key={deck.id}
-            accessibilityRole="button"
-            accessibilityLabel={'Open ' + deck.name}
-            onPress={() => router.push({ pathname: '/decks/[id]', params: { id: deck.id } })}
-          >
-            <Panel>
-              <View style={s.row}>
-                <DeckArtwork
-                  id={deck.id}
-                  color={deck.color}
-                  icon={deck.icon}
-                  imageDataUrl={deck.imageDataUrl}
-                  size={56}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={[s.label, { fontSize: 17, lineHeight: 23 }]}>{deck.name}</Text>
-                  <Text style={s.caption}>
-                    {data.cards.filter((c) => c.deckId === deck.id).length} cards ·{' '}
-                    {due.filter((c) => c.deckId === deck.id).length} due
-                  </Text>
-                </View>
-                <Text style={s.body}>→</Text>
-              </View>
-            </Panel>
-          </Pressable>
-        ))
+      {firstRun ? (
+        <FirstDeck coverWidth={coverWidth} />
       ) : (
-        <Empty
-          title="Start with something you love."
-          detail="A topic you are learning, notes from a book, or the details you always forget."
-          action={
-            <Button
-              title="Make a deck"
-              variant="secondary"
-              onPress={() => router.navigate('/generate')}
-            />
-          }
-        />
+        <>
+          <Shelf gap={14} snap={coverWidth + 14}>
+            {decks.map(({ deck, cards, due: waiting }) => (
+              <ShelfDeck
+                key={deck.id}
+                deck={deck}
+                width={coverWidth}
+                height={Math.round(coverWidth * 1.28)}
+                status={
+                  waiting
+                    ? { strong: waiting + ' due', text: 'of ' + plural(cards, 'card') }
+                    : {
+                        strong: next.has(deck.id) ? dueDayLabel(next.get(deck.id)!) : undefined,
+                        text: cards ? plural(cards, 'card') : 'No cards yet',
+                      }
+                }
+                label={
+                  waiting
+                    ? `Review ${deck.name}, ${waiting} of ${plural(cards, 'card')} due`
+                    : `Open ${deck.name}, ${plural(cards, 'card')}`
+                }
+                onPress={() =>
+                  waiting
+                    ? router.push({
+                        pathname: '/review',
+                        params: { deckId: deck.id, practice: 'false' },
+                      })
+                    : router.push({ pathname: '/decks/[id]', params: { id: deck.id } })
+                }
+              />
+            ))}
+          </Shelf>
+          {!due.length &&
+            (data.cards.length ? (
+              <Button
+                title="Practice all cards"
+                variant="secondary"
+                onPress={() => router.push({ pathname: '/review', params: { practice: 'true' } })}
+              />
+            ) : (
+              <Button
+                title="Add your first card"
+                icon="plus"
+                onPress={() =>
+                  router.push({
+                    pathname: '/cards/[id]',
+                    params: { id: 'new', deckId: decks[0]!.deck.id },
+                  })
+                }
+              />
+            ))}
+          {!!data.cards.length && <Forecast data={data} reviewedToday={reviewedToday} />}
+        </>
       )}
-      <MarketplaceEntry />
       <ReleaseStamp />
     </Screen>
+  );
+}
+
+function Forecast({ data, reviewedToday }: { data: LocalSnapshot; reviewedToday: number }) {
+  const days = dueForecast(data);
+  const highest = Math.max(1, ...days.map((day) => day.count));
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={s.between}>
+        <Text accessibilityRole="header" style={s.sectionTitle}>
+          Next 7 days
+        </Text>
+        <Text style={s.body}>cards due</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 7 }}>
+        {days.map(({ date, count }, index) => (
+          <View
+            key={date.getTime()}
+            accessible
+            accessibilityLabel={
+              (index ? date.toLocaleDateString(undefined, { weekday: 'long' }) : 'Today') +
+              ', ' +
+              plural(count, 'card') +
+              ' due'
+            }
+            style={{ flex: 1, alignItems: 'center' }}
+          >
+            <View style={{ height: 40, width: '100%', justifyContent: 'flex-end' }}>
+              <View
+                style={{
+                  height: count ? Math.max(6, (count / highest) * 40) : 2,
+                  borderRadius: count ? 4 : 1,
+                  backgroundColor: index ? colors.bar : colors.ink,
+                }}
+              />
+            </View>
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{
+                fontSize: 14.5,
+                lineHeight: 19,
+                marginTop: 5,
+                fontWeight: index ? '500' : '700',
+              }}
+            >
+              {count}
+            </Text>
+            <Text
+              maxFontSizeMultiplier={1.3}
+              numberOfLines={1}
+              style={{ fontSize: 14, lineHeight: 18, color: colors.muted }}
+            >
+              {date.toLocaleDateString(undefined, { weekday: 'short' })}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {!!reviewedToday && (
+        <Text style={s.body}>{plural(reviewedToday, 'card')} reviewed today.</Text>
+      )}
+    </View>
+  );
+}
+
+function FirstDeck({ coverWidth }: { coverWidth: number }) {
+  return (
+    <>
+      <StarterShelf width={coverWidth} />
+      <Button title="Create my own deck" icon="plus" onPress={() => router.navigate('/generate')} />
+      <View style={s.list}>
+        <Row
+          icon="library"
+          title="Browse ready-made decks"
+          detail="Free starter decks and decks people share."
+          onPress={() => router.navigate({ pathname: '/decks', params: { side: 'discover' } })}
+        />
+        <Row
+          icon="pencil"
+          title="Write cards yourself"
+          detail="Name a deck, then add questions and answers."
+          onPress={() => router.push('/decks/new')}
+        />
+      </View>
+    </>
   );
 }

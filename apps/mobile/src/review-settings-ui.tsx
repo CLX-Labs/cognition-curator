@@ -4,7 +4,8 @@ import { router } from 'expo-router';
 import { categoryForDeck, type Category } from '@recollect/contracts';
 import { useStore } from './store';
 import { categorySummary, type CadenceDraft } from './category-model';
-import { Button, Field, Panel, Text, colors, reportError, s } from './ui';
+import { Button, Field, Panel, Row, Text, colors, reportError, s } from './ui';
+import { nextReviewText, plural } from './forecast';
 import { useActionScope } from './use-action-scope';
 
 export function ReviewToggle({
@@ -35,15 +36,22 @@ export function ReviewToggle({
       </View>
       <View
         style={{
-          width: 48,
-          height: 28,
+          width: 51,
+          height: 31,
           borderRadius: 20,
           padding: 3,
-          backgroundColor: value ? colors.accent : colors.line,
+          backgroundColor: value ? colors.accent : colors.bar,
           alignItems: value ? 'flex-end' : 'flex-start',
         }}
       >
-        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: colors.paper }} />
+        <View
+          style={{
+            width: 25,
+            height: 25,
+            borderRadius: 13,
+            backgroundColor: colors.background,
+          }}
+        />
       </View>
     </Pressable>
   );
@@ -110,7 +118,7 @@ export function CategoryChoices({
 }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {[{ id: null, name: 'Uncategorized', color: colors.paper }, ...categories].map((item) => (
+      {[{ id: null, name: 'Uncategorized' }, ...categories].map((item) => (
         <Pressable
           key={item.id ?? 'uncategorized'}
           accessibilityRole="button"
@@ -120,86 +128,55 @@ export function CategoryChoices({
           onPress={() => onSelect(item.id)}
           style={{
             minHeight: 44,
-            borderWidth: 1,
             borderRadius: 12,
-            paddingVertical: 10,
+            paddingVertical: 11,
             paddingHorizontal: 14,
-            borderColor: selected === item.id ? colors.ink : colors.line,
-            backgroundColor: selected === item.id ? item.color : colors.paper,
+            backgroundColor: selected === item.id ? colors.ink : colors.surface,
           }}
         >
-          <Text style={s.label}>{item.name}</Text>
+          <Text style={[s.label, selected === item.id && { color: colors.onInk }]}>
+            {item.name}
+          </Text>
         </Pressable>
       ))}
     </View>
   );
 }
-export function CategoryReviewRows({ compact = false }: { compact?: boolean }) {
+/** Every category with what is due in it. */
+export function CategoryReviewRows() {
   const { data } = useStore();
   const categories = data.reviewSettings?.categories ?? [];
-  if (compact && !categories.length) return null;
+  if (!categories.length)
+    return (
+      <Text style={s.body}>
+        Keep related decks together. Try “Jeopardy trivia” for history, science, and pop culture.
+      </Text>
+    );
   return (
-    <View style={{ gap: 12 }}>
-      <View style={s.between}>
-        <Text style={[s.sectionTitle, { flex: 1 }]}>Your categories</Text>
-        {compact && (
-          <Button
-            title="Manage →"
-            variant="ghost"
-            size="compact"
-            onPress={() => router.push('/categories')}
-          />
-        )}
-      </View>
-      {(compact ? categories.slice(0, 4) : categories).map((category) => {
+    <View style={s.list}>
+      {categories.map((category) => {
         const summary = categorySummary(data, category.id);
         const paused = data.reviewSettings?.reviewEnabled === false || !category.reviewEnabled;
         return (
-          <Pressable
+          <Row
             key={category.id}
-            accessibilityRole="button"
-            accessibilityLabel={'Open ' + category.name}
+            title={category.name}
+            detail={
+              `${plural(summary.decks.length, 'deck')}, ${plural(summary.cards.length, 'card')}` +
+              (!paused && !summary.due.length && summary.nextDue
+                ? '. ' + nextReviewText(summary.nextDue)
+                : '')
+            }
+            value={paused ? 'Paused' : summary.due.length ? summary.due.length + ' due' : undefined}
+            label={'Open ' + category.name}
             onPress={() =>
               router.push({ pathname: '/categories/[id]', params: { id: category.id } })
             }
-          >
-            <Panel style={{ borderLeftWidth: 4, borderLeftColor: category.color, padding: 18 }}>
-              <View style={s.between}>
-                <View style={{ flex: 1, gap: 5 }}>
-                  <Text style={s.sectionTitle}>{category.name}</Text>
-                  <Text style={s.caption}>
-                    {summary.decks.length} decks · {summary.cards.length} cards
-                  </Text>
-                  <Text style={[s.caption, { color: paused ? colors.muted : colors.accent }]}>
-                    {paused
-                      ? 'Scheduled reviews paused'
-                      : summary.due.length
-                        ? summary.due.length + ' due'
-                        : summary.nextDue
-                          ? 'Next due ' + new Date(summary.nextDue).toLocaleDateString()
-                          : 'No cards due'}
-                  </Text>
-                </View>
-                <Text style={[s.metric, { fontSize: 32 }]}>
-                  {paused ? 'Ⅱ' : summary.due.length}
-                </Text>
-              </View>
-            </Panel>
-          </Pressable>
+          />
         );
       })}
-      {!compact && !categories.length && (
-        <Text style={s.body}>
-          Keep related decks together. Try “Jeopardy trivia” for history, science, and pop culture.
-        </Text>
-      )}
     </View>
   );
-}
-export function DeckCategoryLabel({ deckId }: { deckId: string }) {
-  const { data } = useStore();
-  const category = categoryForDeck(data.reviewSettings, deckId);
-  return <Text style={s.caption}>{category?.name ?? 'Uncategorized'}</Text>;
 }
 
 export function DeckCategoryPicker({ deckId }: { deckId: string }) {
@@ -235,15 +212,15 @@ function DeckCategoryPickerSession({ deckId }: { deckId: string }) {
     }
   }
   return (
-    <Panel style={{ padding: 16 }}>
+    <Panel>
       <View style={s.between}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={s.eyebrow}>CATEGORY</Text>
-          <Text style={s.label}>{category?.name ?? 'Uncategorized'}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={s.caption}>Category</Text>
+          <Text style={s.rowTitle}>{category?.name ?? 'Uncategorized'}</Text>
         </View>
         <Button
           title={open ? 'Done' : 'Change'}
-          variant="ghost"
+          variant="secondary"
           size="compact"
           disabled={busy}
           onPress={() => setOpen((value) => !value)}
@@ -258,8 +235,8 @@ function DeckCategoryPickerSession({ deckId }: { deckId: string }) {
             disabled={busy}
           />
           <Button
-            title="Create or manage categories →"
-            variant="ghost"
+            title="Create or manage categories"
+            variant="secondary"
             size="compact"
             onPress={() => router.push('/categories')}
           />
@@ -267,8 +244,8 @@ function DeckCategoryPickerSession({ deckId }: { deckId: string }) {
       )}
       {!!category && (
         <Button
-          title="Category reviews & spacing →"
-          variant="ghost"
+          title="Category reviews and spacing"
+          variant="secondary"
           size="compact"
           onPress={() => router.push({ pathname: '/categories/[id]', params: { id: category.id } })}
         />

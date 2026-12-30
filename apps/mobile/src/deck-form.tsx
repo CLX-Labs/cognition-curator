@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import type { Deck } from '@recollect/contracts';
 import { useStore } from './store';
-import { Button, Field, colors, reportError, s, Text } from './ui';
-import { DeckArtwork } from './brand-patterns';
+import { Button, Field, Row, colors, reportError, s, Text } from './ui';
+import { AUTOMATIC_ICON, coverFor } from './covers';
+import { CoverEditor } from './cover-editor';
+import { DeckCover } from './deck-cover';
 import { chooseDeckPhoto } from './deck-photo';
 import { CategoryChoices } from './review-settings-ui';
 import { categoryForDeck } from '@recollect/contracts';
@@ -28,8 +30,8 @@ export default function DeckForm({
       categoryId ?? (deck ? (categoryForDeck(data?.reviewSettings, deck.id)?.id ?? null) : null),
   );
   const [description, setDescription] = useState(deck?.description ?? '');
-  const [color, setColor] = useState(deck?.color ?? colors.yellow);
-  const [icon, setIcon] = useState(deck?.icon ?? '📚');
+  const [color, setColor] = useState(deck?.color ?? null);
+  const [icon, setIcon] = useState(deck?.icon ?? AUTOMATIC_ICON);
   const [imageDataUrl, setImageDataUrl] = useState(deck?.imageDataUrl);
   const [imageError, setImageError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -46,6 +48,7 @@ export default function DeckForm({
       ++scope.current;
     };
   }, [repository]);
+  const cover = { id, name: name.trim(), color, icon };
   async function pickImage() {
     if (inFlight.current || owner.current !== formOwner) return;
     inFlight.current = true;
@@ -84,7 +87,8 @@ export default function DeckForm({
           id,
           name: name.trim(),
           description,
-          color,
+          // An automatic cover is settled when the deck is first saved.
+          color: color ?? coverFor(cover).palette.ground,
           icon,
           ...(imageDataUrl === undefined ? {} : { imageDataUrl }),
           isSilenced: baseline?.isSilenced ?? false,
@@ -109,7 +113,7 @@ export default function DeckForm({
     }
   }
   return (
-    <View style={{ gap: 18 }}>
+    <View style={{ gap: 24 }}>
       <Field
         label="Deck name"
         placeholder="e.g. Spanish verbs or World history"
@@ -118,6 +122,56 @@ export default function DeckForm({
         editable={busy === null}
         onChangeText={setName}
       />
+      <View style={{ flexDirection: 'row', gap: 18 }}>
+        <DeckCover
+          deck={{ ...cover, name: cover.name || 'Your deck', imageDataUrl }}
+          width={148}
+          height={196}
+        />
+        <View style={{ flex: 1, justifyContent: 'flex-end', gap: 8 }}>
+          <Button
+            title={imageDataUrl ? 'Change image' : 'Choose image'}
+            icon="image"
+            variant="secondary"
+            size="compact"
+            loading={busy === 'image'}
+            disabled={busy !== null}
+            onPress={() => void pickImage()}
+          />
+          {!!imageDataUrl && (
+            <Button
+              title="Use drawing"
+              variant="ghost"
+              size="compact"
+              disabled={busy !== null}
+              onPress={() => {
+                setImageDataUrl(null);
+                setImageError(null);
+              }}
+            />
+          )}
+        </View>
+      </View>
+      {!!imageError && (
+        <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
+          {imageError}
+        </Text>
+      )}
+      <CoverEditor
+        deck={cover}
+        disabled={busy !== null}
+        onColor={setColor}
+        onIcon={(value) => {
+          setIcon(value);
+          setImageDataUrl((current) => (current ? null : current));
+        }}
+      />
+      {!!deck && (
+        <Text style={s.caption}>
+          Shared copies use the cover from the snapshot you send. To change a published cover,
+          choose “Update published copy.”
+        </Text>
+      )}
       {!deck && !!data?.reviewSettings?.categories.length && (
         <View style={{ gap: 8 }}>
           <Text style={s.label}>Category</Text>
@@ -129,132 +183,25 @@ export default function DeckForm({
           />
         </View>
       )}
-      <View style={{ gap: 12 }}>
-        <Text style={s.label}>Deck image</Text>
-        <View style={[s.row, { alignItems: 'center', gap: 18 }]}>
-          <DeckArtwork id={id} color={color} icon={icon} imageDataUrl={imageDataUrl} size={112} />
-          <View style={{ flex: 1, gap: 8 }}>
-            <Button
-              title={imageDataUrl ? 'Change image' : 'Choose image'}
-              variant="secondary"
-              size="compact"
-              loading={busy === 'image'}
-              disabled={busy !== null}
-              onPress={() => void pickImage()}
-            />
-            {!!imageDataUrl && (
-              <Button
-                title="Use default artwork"
-                variant="ghost"
-                size="compact"
-                disabled={busy !== null}
-                onPress={() => {
-                  setImageDataUrl(null);
-                  setImageError(null);
-                }}
-              />
-            )}
-          </View>
-        </View>
-        <Text style={s.caption}>
-          Shared copies use the image from the snapshot you send. To change a published cover,
-          choose “Update published copy.”
-        </Text>
-        {!!imageError && (
-          <Text accessibilityRole="alert" style={[s.caption, { color: colors.danger }]}>
-            {imageError}
-          </Text>
-        )}
+      <View style={s.list}>
+        <Row
+          title="Description"
+          detail={description.trim() ? undefined : 'Optional'}
+          expanded={detailsOpen}
+          onPress={() => setDetailsOpen((open) => !open)}
+        />
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: detailsOpen }}
-        disabled={busy !== null}
-        onPress={() => setDetailsOpen((open) => !open)}
-        style={[s.between, { minHeight: 48, paddingVertical: 8 }]}
-      >
-        <View style={[s.row, { flex: 1 }]}>
-          <View
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 12,
-              backgroundColor: color,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text style={{ fontSize: 21 }}>{icon}</Text>
-          </View>
-          <Text style={s.label}>Description & appearance</Text>
-        </View>
-        <Text style={{ color: colors.muted, fontSize: 19 }}>{detailsOpen ? '−' : '+'}</Text>
-      </Pressable>
       {detailsOpen && (
-        <>
-          <Field
-            label="Description"
-            hint="Optional. Add a little context for this deck."
-            placeholder="What do you want to learn?"
-            multiline
-            maxLength={10000}
-            value={description}
-            editable={busy === null}
-            onChangeText={setDescription}
-          />
-          <Text style={s.label}>Icon</Text>
-          <View style={[s.row, { flexWrap: 'wrap', gap: 8 }]}>
-            {['📚', '🧠', '🌱', '💻', '✈️', '🧬', '🎨', '💡'].map((value) => (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityState={{ selected: icon === value }}
-                accessibilityLabel={'Choose ' + value}
-                disabled={busy !== null}
-                onPress={() => setIcon(value)}
-                style={{
-                  backgroundColor: icon === value ? colors.yellow : colors.paper,
-                  borderRadius: 12,
-                  width: 48,
-                  height: 48,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: icon === value ? colors.ink : colors.line,
-                }}
-              >
-                <Text style={{ fontSize: 22 }}>{value}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={s.label}>Color</Text>
-          <View style={[s.row, { flexWrap: 'wrap', gap: 8 }]}>
-            {[
-              [colors.yellow, 'Citron'],
-              [colors.lilac, 'Lilac'],
-              ['#CFD5F9', 'Periwinkle'],
-              ['#EFD4C5', 'Apricot'],
-              ['#D8E2CD', 'Sage'],
-            ].map(([value, label]) => (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityState={{ selected: value === color }}
-                accessibilityLabel={'Choose ' + label}
-                disabled={busy !== null}
-                onPress={() => setColor(value!)}
-                style={{
-                  width: 44,
-                  height: 44,
-                  backgroundColor: value,
-                  borderRadius: 22,
-                  borderWidth: value === color ? 3 : 1,
-                  borderColor: value === color ? colors.ink : colors.line,
-                }}
-              />
-            ))}
-          </View>
-        </>
+        <Field
+          label="Description"
+          hideLabel
+          placeholder="What do you want to learn?"
+          multiline
+          maxLength={10000}
+          value={description}
+          editable={busy === null}
+          onChangeText={setDescription}
+        />
       )}
       <Button
         title={deck ? 'Save changes' : 'Create deck'}

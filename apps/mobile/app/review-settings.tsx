@@ -52,10 +52,9 @@ export default function ReviewSettingsScreen() {
   }
   return (
     <Screen
-      title="Your review rules"
-      eyebrow="REVIEW / DEFAULTS"
+      title="Review rules"
       leading={<Back />}
-      subtitle="One rhythm for your library. Give a category its own spacing whenever you like."
+      subtitle="How long cards rest before they come back. Any category can have its own spacing."
     >
       <Panel>
         <ReviewToggle
@@ -71,7 +70,7 @@ export default function ReviewSettingsScreen() {
         <CadenceEditor value={draft} onChange={setDraft} disabled={busy} />
       </Panel>
       {!parsed && (
-        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+        <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
           Check the spacing: use whole days in increasing order.
         </Text>
       )}

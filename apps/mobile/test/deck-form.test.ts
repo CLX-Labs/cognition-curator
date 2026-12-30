@@ -20,13 +20,17 @@ vi.mock('../src/store', () => ({
   useStore: () => ({ repository: rig.repo, mutate: async (work: any) => work(rig.repo) }),
 }));
 vi.mock('../src/deck-photo', () => ({ chooseDeckPhoto: rig.choose }));
-vi.mock('../src/brand-patterns', () => ({
-  DeckArtwork: (props: object) => React.createElement('deck-art', props),
+vi.mock('../src/deck-cover', () => ({
+  DeckCover: (props: object) => React.createElement('deck-art', props),
+}));
+vi.mock('../src/cover-editor', () => ({
+  CoverEditor: (props: object) => React.createElement('cover-editor', props),
 }));
 vi.mock('../src/ui', () => ({
   Button: (props: object) => React.createElement('button', props),
   Field: (props: object) => React.createElement('field', props),
   Text: ({ children, ...props }: any) => React.createElement('text', props, children),
+  Row: (props: object) => React.createElement('row', props),
   colors: {},
   s: {},
   reportError: rig.error,
@@ -75,7 +79,7 @@ it('shows cover controls before appearance details and saves the picked image wi
   await act(async () => {
     button('Choose image').props.onPress();
   });
-  expect(renderer!.root.findByType('deck-art').props.imageDataUrl).toBe(photo);
+  expect(renderer!.root.findByType('deck-art').props.deck.imageDataUrl).toBe(photo);
   await act(async () => {
     button('Save changes').props.onPress();
   });
@@ -93,11 +97,11 @@ it('cancelling a replacement keeps the cover; using default explicitly saves nul
   await act(async () => {
     button('Change image').props.onPress();
   });
-  expect(renderer!.root.findByType('deck-art').props.imageDataUrl).toBe(photo);
+  expect(renderer!.root.findByType('deck-art').props.deck.imageDataUrl).toBe(photo);
   await act(async () => {
-    button('Use default artwork').props.onPress();
+    button('Use drawing').props.onPress();
   });
-  expect(renderer!.root.findByType('deck-art').props.imageDataUrl).toBeNull();
+  expect(renderer!.root.findByType('deck-art').props.deck.imageDataUrl).toBeNull();
   await act(async () => {
     button('Save changes').props.onPress();
   });
@@ -156,7 +160,7 @@ it('does not apply or save a photo selected for a previous signed-in account', a
   await act(async () => {
     finish(photo);
   });
-  expect(renderer!.root.findByType('deck-art').props.imageDataUrl).toBeUndefined();
+  expect(renderer!.root.findByType('deck-art').props.deck.imageDataUrl).toBeUndefined();
   await act(async () => {
     button('Save changes').props.onPress();
   });

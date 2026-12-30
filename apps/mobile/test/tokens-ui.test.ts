@@ -12,6 +12,8 @@ const rig = vi.hoisted(() => ({
   listener: null as null | ((owner: string) => void),
 }));
 vi.mock('react-native', () => ({
+  Pressable: ({ children }: { children: React.ReactNode }) =>
+    React.createElement('pressable', {}, children),
   View: ({ children }: { children: React.ReactNode }) => React.createElement('view', {}, children),
 }));
 vi.mock('expo-router', () => ({ router: { push: rig.push } }));
@@ -32,6 +34,7 @@ vi.mock('../src/ui', () => ({
   Panel: ({ children }: { children: React.ReactNode }) =>
     React.createElement('panel', {}, children),
   Button: (props: object) => React.createElement('button', props),
+  Row: (props: object) => React.createElement('row', props),
   s: {},
 }));
 import TokenBalancePanel, { GenerationTokenNotice } from '../src/tokens-ui';
@@ -80,9 +83,7 @@ it('shows the authenticated available balance without periodic rerenders or poll
   expect(text()).toContain('9');
   await act(async () => view.update(element));
   expect(rig.fetch).toHaveBeenCalledTimes(1);
-  const manage = view.root
-    .findAllByType('button')
-    .find((button) => button.props.title === 'Manage tokens')!;
+  const manage = view.root.findAllByType('row').find((row) => row.props.label === 'Manage tokens')!;
   await act(async () => manage.props.onPress());
   expect(rig.push).toHaveBeenCalledWith('/tokens');
 });

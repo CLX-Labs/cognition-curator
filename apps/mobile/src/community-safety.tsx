@@ -4,7 +4,8 @@ import { router } from 'expo-router';
 import { blockedUsersSchema, contentReportReceiptSchema } from '@recollect/contracts';
 import { api } from './api';
 import { useCommunityResource } from './community-api';
-import { Button, Field, Panel, Text, colors, s } from './ui';
+import { Button, Field, Panel, RadioRow, Text, colors, s } from './ui';
+import { Icon } from './icon';
 import { CommunityFeedback } from './deck-sharing';
 
 const reasons = [
@@ -75,7 +76,7 @@ export function FriendSafety({
   }
   return (
     <Panel>
-      <Text style={s.sectionTitle}>Your comfort comes first.</Text>
+      <Text style={s.sectionTitle}>Report or block</Text>
       <Text style={s.caption}>
         Report a concern for review, or block this person to stop contact and sharing. Reporting
         does not automatically block them.
@@ -89,16 +90,12 @@ export function FriendSafety({
       {open && (
         <>
           {reasons.map(([value, title]) => (
-            <Pressable
+            <RadioRow
               key={value}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: reason === value }}
+              title={title}
+              selected={reason === value}
               onPress={() => setReason(value)}
-              style={[s.row, { minHeight: 44 }]}
-            >
-              <Text style={{ color: colors.accent }}>{reason === value ? '●' : '○'}</Text>
-              <Text style={s.label}>{title}</Text>
-            </Pressable>
+            />
           ))}
           <Field
             label="Anything else we should know?"
@@ -175,8 +172,8 @@ export function BlockedPeople() {
         style={[s.between, { minHeight: 44 }]}
         onPress={() => setOpen((value) => !value)}
       >
-        <Text style={s.label}>Blocked people</Text>
-        <Text style={s.body}>{open ? '−' : '+'}</Text>
+        <Text style={s.rowTitle}>Blocked people</Text>
+        <Icon name={open ? 'up' : 'down'} size={18} color={colors.faint} />
       </Pressable>
       {open && (
         <>

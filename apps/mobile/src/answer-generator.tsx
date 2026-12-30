@@ -236,7 +236,8 @@ export default function AnswerGenerator({
       <GenerationTokenNotice refreshKey={state?.accepted ? 'accepted' : state?.job?.id} />
       {!pending && state?.job?.status !== 'succeeded' && (
         <Button
-          title={state?.job?.status === 'failed' ? 'Try generating again' : '✦ Generate answer'}
+          title={state?.job?.status === 'failed' ? 'Try generating again' : 'Generate answer'}
+          icon="spark"
           size="compact"
           variant="secondary"
           disabled={!loaded || !question.trim() || !consent.allowed}
@@ -245,8 +246,10 @@ export default function AnswerGenerator({
         />
       )}
       {error && (
-        <Panel style={{ padding: 14, borderColor: colors.danger }}>
-          <Text style={[s.caption, { color: colors.danger }]}>{error}</Text>
+        <Panel>
+          <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
+            {error}
+          </Text>
           {state && (
             <Button
               title={state.answerAcceptance ? 'Retry using answer' : 'Retry answer request'}
@@ -259,7 +262,7 @@ export default function AnswerGenerator({
         </Panel>
       )}
       {pending && !error && (
-        <Panel tint style={{ padding: 14 }}>
+        <Panel tint>
           <View style={s.row}>
             {(busy || state?.job) && <ActivityIndicator color={colors.ink} />}
             <Text style={s.label}>
@@ -282,14 +285,15 @@ export default function AnswerGenerator({
         </Text>
       )}
       {state?.job?.status === 'succeeded' && (
-        <Panel tint style={{ padding: 16 }}>
-          <Text style={s.label}>✦ Suggested answer</Text>
+        <Panel tint>
+          <Text style={s.label}>Suggested answer</Text>
           {changedQuestion && <Text style={s.caption}>For: {state.sourceQuestion}</Text>}
           <Text style={[s.body, { color: colors.ink }]}>{state.job.candidates[0]?.back}</Text>
           {answer ? (
             <Button
               title="Use this answer"
               size="compact"
+              variant="solid"
               loading={busy}
               onPress={() => void useAnswer()}
             />

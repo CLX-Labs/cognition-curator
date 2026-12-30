@@ -21,7 +21,8 @@ import {
   reportError,
   s,
 } from '../../src/ui';
-import { DeckArtwork } from '../../src/brand-patterns';
+import { DeckCover } from '../../src/deck-cover';
+import { nextReviewText, plural } from '../../src/forecast';
 import { useActionScope } from '../../src/use-action-scope';
 
 export default function CategoryDetail() {
@@ -80,49 +81,47 @@ function CategoryDetailSession({ id }: { id: string }) {
   return (
     <Screen
       title={category?.name ?? 'Uncategorized'}
-      eyebrow="CATEGORY"
       leading={<Back label="Categories" />}
-      subtitle={`${summary.decks.length} decks · ${summary.cards.length} cards`}
+      subtitle={plural(summary.decks.length, 'deck') + ', ' + plural(summary.cards.length, 'card')}
       action={
         category ? (
           <Button
             title={settingsOpen ? 'Done' : 'Settings'}
-            variant="ghost"
+            variant="secondary"
             size="compact"
             onPress={() => setSettingsOpen((open) => !open)}
           />
         ) : undefined
       }
     >
-      <Panel tint>
-        <View style={s.between}>
-          <Text style={[s.metric, { fontSize: 54 }]}>{paused ? 'Ⅱ' : summary.due.length}</Text>
-          <View style={{ flex: 1, gap: 5 }}>
+      <Panel>
+        <View style={s.row}>
+          {!paused && (
+            <Text style={[s.metric, { fontSize: 72, lineHeight: 74 }]}>{summary.due.length}</Text>
+          )}
+          <View style={{ flex: 1, gap: 2 }}>
             <Text style={s.sectionTitle}>{paused ? 'Reviews paused' : 'Cards due'}</Text>
-            <Text style={s.caption}>
+            <Text style={s.body}>
               {data.reviewSettings?.reviewEnabled === false
                 ? 'Global review rules are paused.'
                 : category?.reviewEnabled === false
                   ? 'This category is out of your scheduled queue.'
-                  : summary.nextDue
-                    ? 'Next scheduled card: ' + new Date(summary.nextDue).toLocaleDateString()
-                    : summary.cards.length
-                      ? 'Your next cards will appear here when due.'
-                      : 'Add a deck to start.'}
+                  : summary.due.length
+                    ? 'Ready to review now.'
+                    : summary.nextDue
+                      ? nextReviewText(summary.nextDue)
+                      : summary.cards.length
+                        ? 'Your next cards will appear here when due.'
+                        : 'Add a deck to start.'}
             </Text>
           </View>
         </View>
-        <Button
-          title={'Review ' + summary.due.length + ' due'}
-          disabled={paused || !summary.due.length}
-          onPress={() => review(false)}
-        />
+        {!paused && !!summary.due.length && (
+          <Button title={'Review ' + summary.due.length + ' due'} onPress={() => review(false)} />
+        )}
         {!!summary.cards.length && (
           <Button title="Practice all cards" variant="secondary" onPress={() => review(true)} />
         )}
-        <Text style={s.caption}>
-          Practice is always available. Your responses set each card’s next review date.
-        </Text>
       </Panel>
       {settingsOpen && category && (
         <CategorySettings
@@ -135,26 +134,26 @@ function CategoryDetailSession({ id }: { id: string }) {
         <Text style={[s.sectionTitle, { flex: 1 }]}>Decks in this category</Text>
         {!uncategorized && (
           <Button
-            title={assignOpen ? 'Done' : '+ Add decks'}
+            title={assignOpen ? 'Done' : 'Edit decks'}
+            icon={assignOpen ? undefined : 'pencil'}
             size="compact"
-            variant="ghost"
+            variant="secondary"
             onPress={() => setAssignOpen((open) => !open)}
           />
         )}
       </View>
-      {!uncategorized && (
-        <Button
-          title="Create a deck here"
-          variant="secondary"
-          size="compact"
-          onPress={() => router.push({ pathname: '/decks/new', params: { categoryId: id } })}
-        />
-      )}
       {assignOpen && (
-        <Panel>
+        <Panel tint>
+          <Button
+            title="Create a deck here"
+            variant="solid"
+            size="compact"
+            onPress={() => router.push({ pathname: '/decks/new', params: { categoryId: id } })}
+          />
           <Text style={s.sectionTitle}>Add existing decks</Text>
           <Text style={s.caption}>
             Each deck belongs to one category. Adding it here moves it from its current category.
+            Removing it moves it to Uncategorized.
           </Text>
           <Field
             label="Find a deck"
@@ -165,7 +164,8 @@ function CategoryDetailSession({ id }: { id: string }) {
           {available.map((deck) => (
             <Button
               key={deck.id}
-              title={'+ ' + deck.name}
+              title={deck.name}
+              icon="plus"
               variant="secondary"
               size="compact"
               disabled={busy}
@@ -173,48 +173,44 @@ function CategoryDetailSession({ id }: { id: string }) {
             />
           ))}
           {!available.length && (
-            <Text style={s.caption}>No other decks match. Create a new deck above.</Text>
+            <Text style={s.caption}>No other decks match. Create a new deck instead.</Text>
           )}
         </Panel>
       )}
-      {summary.decks.map((deck) => (
-        <Panel key={deck.id} style={{ borderLeftColor: deck.color, borderLeftWidth: 4 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={'Open ' + deck.name}
-            onPress={() => router.push({ pathname: '/decks/[id]', params: { id: deck.id } })}
-          >
-            <View style={s.row}>
-              <DeckArtwork
-                id={deck.id}
-                color={deck.color}
-                icon={deck.icon}
-                imageDataUrl={deck.imageDataUrl}
-                size={48}
-              />
-              <View style={{ flex: 1, gap: 5 }}>
-                <Text style={s.sectionTitle}>{deck.name}</Text>
-                <Text style={s.caption}>
-                  {summary.cards.filter((card) => card.deckId === deck.id).length} cards ·{' '}
-                  {summary.due.filter((card) => card.deckId === deck.id).length} due
-                </Text>
-              </View>
-              <Text style={s.body}>→</Text>
+      {!!summary.decks.length && (
+        <View style={s.list}>
+          {summary.decks.map((deck) => (
+            <View key={deck.id} style={[s.listRow, { paddingVertical: 14 }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={'Open ' + deck.name}
+                onPress={() => router.push({ pathname: '/decks/[id]', params: { id: deck.id } })}
+                style={({ pressed }) => [s.row, { flex: 1 }, pressed && s.pressed]}
+              >
+                <DeckCover deck={deck} width={78} height={104} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={s.rowTitle}>{deck.name}</Text>
+                  <Text style={s.caption}>
+                    {plural(summary.cards.filter((card) => card.deckId === deck.id).length, 'card')}
+                    , {summary.due.filter((card) => card.deckId === deck.id).length} due
+                  </Text>
+                </View>
+              </Pressable>
+              {assignOpen && (
+                <Button
+                  title="Remove"
+                  variant="secondary"
+                  size="compact"
+                  disabled={busy}
+                  onPress={() => void run((repo) => repo.setDeckCategory(deck.id, null))}
+                />
+              )}
             </View>
-          </Pressable>
-          {!uncategorized && (
-            <Button
-              title="Move to Uncategorized"
-              variant="ghost"
-              size="compact"
-              disabled={busy}
-              onPress={() => void run((repo) => repo.setDeckCategory(deck.id, null))}
-            />
-          )}
-        </Panel>
-      ))}
+          ))}
+        </View>
+      )}
       {!summary.decks.length && (
-        <Text style={s.body}>No decks here yet. Your category is ready for its first subject.</Text>
+        <Text style={s.body}>No decks here yet. Choose Edit decks to fill this category.</Text>
       )}
     </Screen>
   );
@@ -324,7 +320,7 @@ function CategorySettings({ categoryId, complete }: { categoryId: string; comple
     );
   }
   return (
-    <Panel>
+    <Panel tint>
       <Text style={s.sectionTitle}>Category rules</Text>
       <Field
         label="Category name"
@@ -349,15 +345,16 @@ function CategorySettings({ categoryId, complete }: { categoryId: string; comple
       />
       {inherit ? (
         <Button
-          title="View global review rules →"
-          variant="ghost"
+          title="View global review rules"
+          variant="secondary"
+          size="compact"
           onPress={() => router.push('/review-settings')}
         />
       ) : (
         <CadenceEditor value={draft} onChange={setDraft} disabled={busy} />
       )}
       {!inherit && !parsed && (
-        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+        <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
           Check the spacing: use whole days in increasing order.
         </Text>
       )}

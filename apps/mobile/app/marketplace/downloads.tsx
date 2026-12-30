@@ -16,12 +16,7 @@ export default function MarketplaceDownloads() {
     if (changed) await result.refresh();
   }
   return (
-    <Screen
-      title="Your downloads"
-      eyebrow="MARKETPLACE / YOUR CHOICES"
-      leading={<Back label="Marketplace" onPress={() => router.dismissTo('/marketplace')} />}
-      subtitle="Your learning, your choice to share."
-    >
+    <Screen title="Downloads" leading={<Back />}>
       <Text style={s.body}>
         Manage aggregate practice contribution here, even if a publication is removed or you delete
         your local copy. Contribution starts off for every download.
@@ -57,10 +52,7 @@ export default function MarketplaceDownloads() {
         );
       })}
       {result.data?.downloads.length === 0 && (
-        <Empty
-          title="A collection waiting to happen."
-          detail="Explore the marketplace and add a deck to your library."
-        />
+        <Empty title="No downloads yet" detail="Decks you add from Discover appear here." />
       )}
     </Screen>
   );

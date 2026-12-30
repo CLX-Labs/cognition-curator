@@ -19,7 +19,7 @@ export default function Avatar({
         height: size,
         borderRadius: size / 2,
         overflow: 'hidden',
-        backgroundColor: colors.yellow,
+        backgroundColor: colors.ink,
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -33,7 +33,10 @@ export default function Avatar({
           onError={() => setFailed(photoDataUrl)}
         />
       ) : (
-        <Text style={{ fontSize: Math.round(size * 0.4), fontWeight: '700', color: colors.ink }}>
+        <Text
+          allowFontScaling={false}
+          style={{ fontSize: Math.round(size * 0.4), fontWeight: '700', color: colors.onInk }}
+        >
           {(name.trim() || 'R').charAt(0).toUpperCase()}
         </Text>
       )}

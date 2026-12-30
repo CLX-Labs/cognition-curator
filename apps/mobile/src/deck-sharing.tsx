@@ -9,8 +9,9 @@ import {
   useCommunityResource,
 } from './community-api';
 import { useStore } from './store';
-import { Back, Button, Panel, Text, colors, s } from './ui';
-import { DeckArtwork } from './brand-patterns';
+import { Back, Button, Panel, RadioRow, Row, Text, colors, s } from './ui';
+import { DeckCover } from './deck-cover';
+import { Icon } from './icon';
 import Avatar from './avatar';
 import { downloadSharedDeck, publishSyncedDeck } from './shared-deck-sync';
 
@@ -59,7 +60,7 @@ export function RecallConsent({
           value={value}
           onValueChange={onChange}
           disabled={disabled}
-          trackColor={{ false: colors.line, true: colors.accent }}
+          trackColor={{ false: colors.bar, true: colors.accent }}
         />
       </View>
       <Text style={s.caption}>
@@ -86,26 +87,15 @@ export function SharedDeckSummary({
       accessibilityRole="button"
       accessibilityLabel={'View shared deck ' + share.deck.name}
       onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+      style={({ pressed }) => [s.listRow, pressed && s.pressed]}
     >
-      <Panel style={{ padding: 16, gap: 12 }}>
-        <View style={s.row}>
-          <DeckArtwork
-            id={share.deck.id}
-            color={share.deck.color}
-            icon={share.deck.icon}
-            imageDataUrl={share.deck.imageDataUrl}
-            size={48}
-          />
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text style={s.label}>{share.deck.name}</Text>
-            <Text style={s.caption}>
-              {share.cardCount} cards · {outgoing ? 'To ' : 'From '}
-              {person.name}
-            </Text>
-          </View>
-          <Text style={{ fontSize: 24, color: colors.accent }}>›</Text>
-        </View>
+      <DeckCover deck={share.deck} width={48} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={s.rowTitle}>{share.deck.name}</Text>
+        <Text style={s.caption}>
+          {share.cardCount} cards · {outgoing ? 'To ' : 'From '}
+          {person.name}
+        </Text>
         <Text style={s.caption}>
           {share.acceptedAt
             ? 'Accepted · independent copy'
@@ -113,7 +103,8 @@ export function SharedDeckSummary({
               ? 'Waiting for your friend to accept'
               : 'Preview and add to your library'}
         </Text>
-      </Panel>
+      </View>
+      <Icon name="forward" size={18} color={colors.faint} />
     </Pressable>
   );
 }
@@ -154,20 +145,15 @@ export default function DeckSharing({ deckId }: { deckId: string }) {
     }
   }
   return (
-    <Panel style={{ padding: 18 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel="Share this deck with friends"
-        style={[s.between, { minHeight: 44 }]}
+    <Panel>
+      <Row
+        icon="share"
+        title="Share this deck"
+        detail="Send a friend their own copy."
+        label="Share this deck with friends"
+        expanded={open}
         onPress={() => setOpen((value) => !value)}
-      >
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={s.sectionTitle}>Share this deck</Text>
-          <Text style={s.caption}>Learn together, at your own pace.</Text>
-        </View>
-        <Text style={{ fontSize: 22, color: colors.accent }}>{open ? '−' : '+'}</Text>
-      </Pressable>
+      />
       {open && (
         <>
           <Text style={s.body}>
@@ -190,31 +176,18 @@ export default function DeckSharing({ deckId }: { deckId: string }) {
                 />
               )}
               {community.data.friends.map((person) => (
-                <Pressable
+                <RadioRow
                   key={person.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: friendId === person.id }}
-                  accessibilityLabel={'Share with ' + person.name}
+                  title={person.name}
+                  label={'Share with ' + person.name}
+                  selected={friendId === person.id}
                   disabled={community.busy !== null}
+                  media={<Avatar name={person.name} photoDataUrl={person.photoDataUrl} size={36} />}
                   onPress={() => {
                     setFriendId(person.id);
                     setConsent(false);
                   }}
-                  style={[
-                    s.row,
-                    {
-                      minHeight: 54,
-                      padding: 10,
-                      borderWidth: 1,
-                      borderColor: friendId === person.id ? colors.accent : colors.line,
-                      borderRadius: 6,
-                    },
-                  ]}
-                >
-                  <Avatar name={person.name} photoDataUrl={person.photoDataUrl} size={36} />
-                  <Text style={[s.label, { flex: 1 }]}>{person.name}</Text>
-                  <Text style={{ color: colors.accent }}>{friendId === person.id ? '●' : '○'}</Text>
-                </Pressable>
+                />
               ))}
               {!!friend && (
                 <>
@@ -232,7 +205,7 @@ export default function DeckSharing({ deckId }: { deckId: string }) {
                   />
                 </>
               )}
-              {!!shares.length && <Text style={s.eyebrow}>SHARED COPIES</Text>}
+              {!!shares.length && <Text style={s.label}>Shared copies</Text>}
               {shares.map((share) => (
                 <SharedDeckSummary
                   key={share.id}
@@ -320,8 +293,8 @@ export function SharedDeckPreview({
     }
   }
   return (
-    <Panel style={{ borderColor: colors.accent }}>
-      <Back label="Shared decks" onPress={close} />
+    <Panel tint>
+      <Back label="Close" onPress={close} />
       <CommunityFeedback
         loading={detail.loading}
         error={detail.error}
@@ -330,13 +303,7 @@ export function SharedDeckPreview({
       {!!share && !!ownerId && !!person && (
         <>
           <View style={s.row}>
-            <DeckArtwork
-              id={share.deck.id}
-              color={share.deck.color}
-              icon={share.deck.icon}
-              imageDataUrl={share.deck.imageDataUrl}
-              size={56}
-            />
+            <DeckCover deck={share.deck} width={104} height={140} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={s.sectionTitle}>{share.deck.name}</Text>
               <Text style={s.caption}>
@@ -386,7 +353,7 @@ export function SharedDeckPreview({
               )}
             </>
           )}
-          <Text style={s.eyebrow}>REVIEW THE SHARED CARDS</Text>
+          <Text style={s.sectionTitle}>Shared cards</Text>
           {detail.data!.cards.slice(0, visible).map((card, index) => (
             <View
               key={card.id}

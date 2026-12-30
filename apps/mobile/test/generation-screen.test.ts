@@ -7,10 +7,11 @@ import { initialSchedule } from '@recollect/scheduler';
 import { Repository, type LocalSnapshot } from '../src/repository';
 import { TestDatabase } from './sqlite';
 import type { GenerationWorkflow } from '../src/generation';
+import { coverFor } from '../src/covers';
 import { saveAIConsent } from '../src/ai-consent';
 
 const rig = vi.hoisted(() => ({
-  params: {} as { deckId?: string; fromDeck?: string },
+  params: {} as { deckId?: string; fromDeck?: string; topic?: string },
   repo: null as Repository | null,
   data: null as LocalSnapshot | null,
   request: vi.fn(),
@@ -53,8 +54,19 @@ vi.mock('../src/store', () => ({
   }),
 }));
 vi.mock('../src/api', () => ({ api: { request: rig.request } }));
-vi.mock('../src/brand-patterns', () => ({ BrandPattern: () => null, DeckArtwork: () => null }));
-vi.mock('../src/tokens-ui', () => ({ GenerationTokenNotice: () => null }));
+vi.mock('../src/deck-cover', () => ({
+  CoverArt: () => null,
+  DeckCover: (props: object) => React.createElement('deck-cover', props),
+  useDeckPhoto: () => ({ photo: null, onError: () => {} }),
+}));
+vi.mock('../src/icon', () => ({ Icon: () => null }));
+vi.mock('../src/cover-editor', () => ({ CoverEditor: () => null }));
+vi.mock('../src/sheet', () => ({ Sheet: () => null }));
+vi.mock('../src/tokens-ui', () => ({
+  GenerationTokenNotice: () => null,
+  TokenCount: () => null,
+  useTokenWallet: () => ({ wallet: null }),
+}));
 vi.mock('../src/ui', () => ({
   Text: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('text', props, children),
@@ -73,7 +85,11 @@ vi.mock('../src/ui', () => ({
   Button: (props: object) => React.createElement('button', props),
   Back: (props: object) => React.createElement('back', props),
   Field: (props: object) => React.createElement('field', props),
-  colors: { yellow: '#E7ED9B' },
+  TopicInput: (props: object) => React.createElement('topic', props),
+  Choices: (props: object) => React.createElement('choices', props),
+  RadioRow: (props: object) => React.createElement('radio', props),
+  colors: {},
+  fonts: {},
   s: {},
 }));
 import GenerateScreen from '../app/(tabs)/generate';
@@ -219,19 +235,31 @@ it('opens the explicit deck with its topic prefilled and starts one saved reques
   const generated = job(decks[0]!.id);
   rig.request.mockResolvedValue(generated);
   await mount();
-  expect(renderer!.root.findByType('field').props.value).toBe('Biology');
-  expect(content()).toContain('ADDING CARDS TO');
-  await press('Suggest cards');
+  expect(renderer!.root.findByType('topic').props.value).toBe('Biology');
+  expect(content()).toMatch(/Adding cards to .*Biology/);
+  await press('Suggest 5 cards');
   const body = rig.request.mock.calls[0]![1].body;
   expect(body).toMatchObject({ deckId: decks[0]!.id, count: 5 });
   expect(body.prompt).toContain('What is ATP?');
   const saved = await rig.repo!.getState<GenerationWorkflow>('generation');
   expect(saved!.topic).toBe('Biology');
   expect(saved!.request.operationId).toBe(body.operationId);
-  expect(renderer!.root.findAllByType('field')).toHaveLength(0);
+  expect(renderer!.root.findAllByType('topic')).toHaveLength(0);
   expect(renderer!.root.findByType('footer').findByType('button').props.title).toBe(
     'Add 5 cards to deck',
   );
+});
+
+it('starts a new deck from a starter topic and saves the cover that was on screen', async () => {
+  rig.params = { topic: 'Coffee basics' };
+  rig.request.mockImplementation(async (_path, options) => job(options.body.deckId));
+  await mount();
+  expect(renderer!.root.findByType('topic').props.value).toBe('Coffee basics');
+  const preview = renderer!.root.findByType('deck-cover').props.deck;
+  await press('Suggest 5 cards');
+  const saved = await rig.repo!.getState<GenerationWorkflow>('generation');
+  expect(saved!.newDeck).toMatchObject({ id: preview.id, name: 'Coffee basics', icon: '📚' });
+  expect(coverFor(saved!.newDeck!)).toEqual(coverFor(preview));
 });
 
 it('never overwrites another deck’s saved suggestions until the learner chooses to set aside and switch', async () => {
@@ -252,9 +280,9 @@ it('never overwrites another deck’s saved suggestions until the learner choose
   });
   expect(archive).toHaveBeenCalledWith({ generation: saved });
   expect(await rig.repo!.getState('generation')).toBeNull();
-  expect(renderer!.root.findByType('field').props.value).toBe('World history');
+  expect(renderer!.root.findByType('topic').props.value).toBe('World history');
   rig.request.mockResolvedValue(job(decks[1]!.id));
-  await press('Suggest cards');
+  await press('Suggest 5 cards');
   expect(rig.request.mock.calls.at(-1)![1].body.deckId).toBe(decks[1]!.id);
 });
 
@@ -306,7 +334,7 @@ it('preserves the reviewed selection and exact acceptance receipt across a lost 
     'Reviewed question',
   );
   await press('Generate for World history');
-  expect(renderer!.root.findByType('field').props.value).toBe('World history');
+  expect(renderer!.root.findByType('topic').props.value).toBe('World history');
 });
 
 it('generates more with one tap in the same deck and includes cards just added in its context', async () => {
@@ -352,7 +380,7 @@ it('keeps an interrupted answer request blocking the editor until exact retry co
     );
   });
   rig.request.mockRejectedValueOnce(new Error('Offline'));
-  await press('✦ Generate answer');
+  await press('Generate answer');
   const body = rig.request.mock.calls[0]![1].body;
   expect(body.mode).toBe('answer');
   const key = 'answer:' + decks[0]!.id + ':new';

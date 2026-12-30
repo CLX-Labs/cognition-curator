@@ -29,7 +29,6 @@ vi.mock('../src/store', () => ({
   }),
 }));
 vi.mock('../src/api', () => ({ api: { request: rig.request } }));
-vi.mock('../src/brand-patterns', () => ({ BrandPattern: () => null }));
 vi.mock('../src/personal-insights', () => ({ personalInsights: vi.fn() }));
 vi.mock('../src/ui', () => ({
   Screen: ({ children, ...props }: { children: React.ReactNode }) =>

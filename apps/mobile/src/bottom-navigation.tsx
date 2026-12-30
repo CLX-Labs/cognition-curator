@@ -1,21 +1,29 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { colors, s, Text } from './ui';
+import { colors } from './brand';
+import { Icon, type IconName } from './icon';
+import ReviewDock from './review-dock';
+import { s, Text } from './ui';
 
-export const tabs = [
-  { name: 'index', icon: '◉', label: 'Today' },
-  { name: 'decks', icon: '▤', label: 'Practice' },
-  { name: 'generate', icon: '+', label: 'Create' },
-  { name: 'progress', icon: '↗', label: 'Progress' },
-  { name: 'profile', icon: '◎', label: 'You' },
-] as const;
+export const tabs: { name: string; icon: IconName; label: string; dock?: boolean }[] = [
+  { name: 'index', icon: 'today', label: 'Today', dock: true },
+  { name: 'decks', icon: 'library', label: 'Library', dock: true },
+  { name: 'generate', icon: 'plus', label: 'Create' },
+  { name: 'progress', icon: 'progress', label: 'Progress' },
+];
 
 export default function BottomNavigation({ state, navigation }: BottomTabBarProps) {
+  const current = tabs.find((tab) => tab.name === state.routes[state.index]?.name);
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={s.tabs}>
-      <View style={s.tabRow}>
+    <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.bar}>
+      {current?.dock && (
+        <View style={{ paddingHorizontal: 10, paddingTop: 6 }}>
+          <ReviewDock />
+        </View>
+      )}
+      <View style={styles.row}>
         {state.routes.map((route, index) => {
           const tab = tabs.find((tab) => tab.name === route.name);
           if (!tab) return null;
@@ -35,12 +43,14 @@ export default function BottomNavigation({ state, navigation }: BottomTabBarProp
                 if (!active && !event.defaultPrevented) navigation.navigate(route.name);
               }}
               onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
-              style={({ pressed }) => [s.tab, pressed && { opacity: 0.65 }]}
+              style={({ pressed }) => [styles.tab, pressed && s.pressed]}
             >
-              <View style={[s.tabIconWell, active && { backgroundColor: colors.pale }]}>
-                <Text style={[s.tabIcon, active && { color: colors.accent }]}>{tab.icon}</Text>
-              </View>
-              <Text style={[s.tabLabel, active && { color: colors.ink, fontWeight: '800' }]}>
+              <Icon name={tab.icon} size={25} color={active ? colors.ink : colors.muted} />
+              <Text
+                maxFontSizeMultiplier={1.4}
+                numberOfLines={1}
+                style={[styles.label, active && { color: colors.ink, fontWeight: '700' }]}
+              >
                 {tab.label}
               </Text>
             </Pressable>
@@ -50,3 +60,17 @@ export default function BottomNavigation({ state, navigation }: BottomTabBarProp
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  bar: { backgroundColor: colors.background },
+  row: {
+    flexDirection: 'row',
+    maxWidth: 760,
+    width: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: 10,
+    paddingTop: 7,
+  },
+  tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 50, paddingVertical: 2 },
+  label: { fontSize: 12.5, lineHeight: 16, fontWeight: '500', color: colors.muted },
+});

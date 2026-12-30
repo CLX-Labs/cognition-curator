@@ -4,9 +4,12 @@ import { router } from 'expo-router';
 import { useStore } from '../../src/store';
 import { categorySummary } from '../../src/category-model';
 import { CategoryReviewRows } from '../../src/review-settings-ui';
-import { Back, Button, Field, Panel, Screen, Text, colors, reportError, s } from '../../src/ui';
-import { BrandPattern } from '../../src/brand-patterns';
+import { Back, Button, Field, Panel, Row, Screen, Text, reportError, s } from '../../src/ui';
+import { plural } from '../../src/forecast';
 import { useActionScope } from '../../src/use-action-scope';
+
+/** Required by the category record; the interface does not display it. */
+const CATEGORY_COLOR = '#DDD9E8';
 
 export default function Categories() {
   const { repository, data, mutate } = useStore();
@@ -28,7 +31,7 @@ export default function Categories() {
         return repo.saveCategory({
           id,
           name: name.trim(),
-          color: colors.lilac,
+          color: CATEGORY_COLOR,
           reviewEnabled: true,
           cadence: null,
         });
@@ -47,24 +50,29 @@ export default function Categories() {
   }
   return (
     <Screen
-      title="Room for everything."
-      eyebrow="YOUR CATEGORIES"
-      leading={<Back label="Decks" />}
-      subtitle="Group your decks. Set the pace for each part of your curiosity."
-      action={<BrandPattern variant="weave" width={64} height={64} />}
+      title="Categories"
+      leading={<Back label="Library" />}
+      subtitle="Group your decks and set the pace for each group."
     >
-      <Panel tint>
-        <Text style={s.sectionTitle}>One library. Your rhythm.</Text>
-        <Text style={s.body}>
-          Set review rules for everything, then let each category follow along or find its own pace.
-        </Text>
-        <Button
-          title="Global review rules →"
-          variant="secondary"
+      <CategoryReviewRows />
+      <View style={s.list}>
+        <Row
+          icon="sliders"
+          title="Global review rules"
+          detail="The spacing every category follows unless it has its own."
           onPress={() => router.push('/review-settings')}
         />
-      </Panel>
-      <CategoryReviewRows />
+        <Row
+          icon="library"
+          title="Uncategorized"
+          detail="These decks follow your global review rules."
+          value={plural(uncategorized.decks.length, 'deck')}
+          label="View uncategorized decks"
+          onPress={() =>
+            router.push({ pathname: '/categories/[id]', params: { id: 'uncategorized' } })
+          }
+        />
+      </View>
       <Panel>
         <Text style={s.sectionTitle}>New category</Text>
         <Field
@@ -80,22 +88,6 @@ export default function Categories() {
           disabled={!name.trim() || busy}
           loading={busy}
           onPress={() => void create()}
-        />
-      </Panel>
-      <Panel>
-        <View style={s.between}>
-          <Text style={[s.sectionTitle, { flex: 1 }]}>Uncategorized</Text>
-          <Text style={s.label}>{uncategorized.decks.length} decks</Text>
-        </View>
-        <Text style={s.body}>
-          These decks follow your global review rules. Add them to a category whenever you’re ready.
-        </Text>
-        <Button
-          title="View uncategorized decks →"
-          variant="ghost"
-          onPress={() =>
-            router.push({ pathname: '/categories/[id]', params: { id: 'uncategorized' } })
-          }
         />
       </Panel>
     </Screen>

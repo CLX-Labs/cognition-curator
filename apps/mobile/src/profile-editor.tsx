@@ -30,7 +30,7 @@ export default function ProfileEditor({ email }: { email: string | null }) {
             <Avatar name={profile.name} photoDataUrl={profile.photoDataUrl} size={64} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={s.sectionTitle}>{profile.name}</Text>
-              <Text selectable style={s.caption}>
+              <Text selectable style={s.body}>
                 {email ?? 'Signed in with Apple'}
               </Text>
             </View>
@@ -116,7 +116,6 @@ function EditProfile({
   }
   return (
     <View style={{ gap: 18 }}>
-      <Text style={s.eyebrow}>MAKE IT YOURS</Text>
       <View style={[s.row, { gap: 18 }]}>
         <Pressable
           accessibilityRole="button"

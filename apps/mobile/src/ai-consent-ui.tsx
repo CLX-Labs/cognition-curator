@@ -86,7 +86,7 @@ export function AIPermissionPanel({
 }) {
   if (consent.allowed && !settings) return null;
   return (
-    <Panel style={{ padding: 18 }}>
+    <Panel tint={!settings}>
       <Text style={s.sectionTitle}>
         {consent.allowed ? 'AI generation is enabled' : 'Before you generate with AI'}
       </Text>
@@ -100,8 +100,8 @@ export function AIPermissionPanel({
       </Text>
       <Text style={s.caption}>
         This is optional. Write and practice cards without AI. Permission applies to this signed-in
-        account on this device. You can revoke it here in You; requests already sent cannot be
-        recalled.
+        account on this device. You can revoke it from your account screen, You; requests already
+        sent cannot be recalled.
       </Text>
       {!!consent.error && (
         <Text accessibilityRole="alert" style={s.caption}>
@@ -110,7 +110,7 @@ export function AIPermissionPanel({
       )}
       <Button
         title={consent.allowed ? 'Revoke AI sharing permission' : 'Allow sharing with Anthropic'}
-        variant="secondary"
+        variant={consent.allowed ? 'secondary' : 'solid'}
         size="compact"
         loading={consent.busy}
         disabled={!consent.loaded || consent.busy}

@@ -121,6 +121,7 @@ vi.mock('react-native', () => {
     Alert: { alert: rig.alert },
     Platform: { OS: 'ios' },
     StyleSheet: {
+      absoluteFill: {},
       create: <T>(styles: T) => styles,
       flatten: (styles: unknown) =>
         Array.isArray(styles)
@@ -130,13 +131,14 @@ vi.mock('react-native', () => {
   };
 });
 vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   SafeAreaProvider: ({ children }: { children?: React.ReactNode }) =>
     React.createElement('safe-area-provider', null, children),
   SafeAreaView: ({ children, ...props }: { children?: React.ReactNode }) =>
     React.createElement('safe-area', props, children),
 }));
 import ReviewScreen from '../src/review-screen';
-import { Button, Screen } from '../src/ui';
+import { Screen } from '../src/ui';
 
 const timestamp = '2026-10-13T12:00:00.000Z';
 const deck: Deck = {
@@ -144,7 +146,7 @@ const deck: Deck = {
   ownerId: 'b0000000-0000-4000-8000-000000000000',
   name: 'Literature',
   description: '',
-  color: '#E6EDDF',
+  color: '#CF3319',
   icon: '▤',
   isSilenced: false,
   silencedUntil: null,
@@ -187,12 +189,20 @@ async function mount() {
     renderer = create(React.createElement(ReviewScreen));
   });
 }
+const content = (node: ReactTestInstance) =>
+  node
+    .findAllByType('text')
+    .flatMap((item) => item.children)
+    .join('');
+/** A control by its accessible name: an explicit label, or its visible text. */
+function find(title: string | RegExp) {
+  return renderer!.root.findAllByType('pressable').find((node) => {
+    const name = node.props.accessibilityLabel ?? content(node);
+    return typeof title === 'string' ? name === title : title.test(name);
+  });
+}
 function button(title: string | RegExp) {
-  const result = renderer!.root
-    .findAllByType(Button)
-    .find((node) =>
-      typeof title === 'string' ? node.props.title === title : title.test(node.props.title),
-    );
+  const result = find(title);
   expect(result, 'Expected an action titled ' + title).toBeDefined();
   return result!;
 }
@@ -201,10 +211,16 @@ async function press(title: string | RegExp) {
     button(title).props.onPress();
   });
 }
-function footer(): ReactTestInstance {
+/** Rating areas exist only beside an answer, so reveal it first when needed. */
+async function rate(remembered: boolean) {
+  const title = remembered ? 'I remember' : 'Not sure';
+  if (!find(title)) await flip();
+  if (find(title)) await press(title);
+}
+function controls(): ReactTestInstance[] {
   return renderer!.root
-    .findAllByType('safe-area')
-    .find((node) => node.props.edges.length === 1 && node.props.edges[0] === 'bottom')!;
+    .findAll((node) => node.type === 'view' && node.props.testID === 'review-controls')[0]!
+    .findAllByType('pressable');
 }
 function text() {
   return renderer!.root
@@ -284,11 +300,12 @@ it.each([false, true])(
     await mount();
     expect(text()).toContain(first.front);
     expect(text()).not.toContain(second.front);
-    expect(text()).toContain('Not sure: 5d');
-    expect(text()).toContain('Remembered: 10d');
+    await flip();
+    expect(text()).toContain('Back in 5 days');
+    expect(text()).toContain('Back in 10 days');
     await swipe(140);
     expect(rig.rate).toHaveBeenCalledExactlyOnceWith(first.id, 'good', 0);
-    expect(text()).toContain(practice ? 'PRACTICE COMPLETE' : 'SESSION COMPLETE');
+    expect(text()).toContain(practice ? 'Practice complete' : 'Session complete');
     expect(text()).not.toContain(second.front);
     expect(button('Back to category')).toBeDefined();
   },
@@ -297,7 +314,8 @@ it.each([false, true])(
 it('removes a category from an open due session as soon as its review gate is paused', async () => {
   const { settings } = categoryLibrary();
   await mount();
-  const oldAnswer = button('I remember →').props.onPress;
+  await flip();
+  const oldAnswer = button('I remember').props.onPress;
   rig.data = {
     ...rig.data!,
     reviewSettings: {
@@ -328,7 +346,7 @@ it('never pulls a card moved into a category into an already started category se
   };
   await act(async () => renderer!.update(React.createElement(ReviewScreen)));
   await swipe(140);
-  expect(text()).toContain('SESSION COMPLETE');
+  expect(text()).toContain('Session complete');
   expect(text()).not.toContain(second.front);
 });
 
@@ -337,10 +355,8 @@ it('does not leak another category into a removed category session or its practi
   await mount();
   rig.data = { ...rig.data!, reviewSettings: { ...settings, categories: [], deckCategories: {} } };
   await act(async () => renderer!.update(React.createElement(ReviewScreen)));
-  expect(text()).toContain('SESSION COMPLETE');
-  expect(
-    renderer!.root.findAllByType(Button).some((node) => node.props.title === 'Practice all cards'),
-  ).toBe(false);
+  expect(text()).toContain('Session complete');
+  expect(find('Practice all cards')).toBeUndefined();
   expect(rig.rate).not.toHaveBeenCalled();
 });
 afterEach(async () => {
@@ -377,14 +393,7 @@ function reader() {
 function readingText() {
   return reader().findByProps({ testID: 'review-reader-text' }).findByType('text');
 }
-async function closeReader() {
-  await act(async () =>
-    renderer!.root
-      .findByProps({ testID: 'review-reader-close' })
-      .findByType('pressable')
-      .props.onPress(),
-  );
-}
+const closeReader = () => press('Back to review');
 async function swipe(dx: number, dy = 0, vx = 0) {
   const gesture = gestureView();
   await act(async () => {
@@ -394,9 +403,7 @@ async function swipe(dx: number, dy = 0, vx = 0) {
   });
 }
 function actions() {
-  return footer()
-    .findAllByType(Button)
-    .map((node) => node.props.title);
+  return controls().map((node) => node.props.accessibilityLabel ?? content(node));
 }
 
 it.each([false, true])(
@@ -409,7 +416,7 @@ it.each([false, true])(
     expect(renderer!.root.findAllByType('scroll')).toHaveLength(0);
     expect(text()).toContain(second.front);
     await swipe(-140);
-    expect(text()).toContain(practice ? 'PRACTICE COMPLETE' : 'SESSION COMPLETE');
+    expect(text()).toContain(practice ? 'Practice complete' : 'Session complete');
     expect(renderer!.root.findAllByType('scroll')).toHaveLength(1);
     expect(
       renderer!.root.findAll(
@@ -438,20 +445,16 @@ it.each([false, true])(
     rig.revealHaptic.mockClear();
     await press('Read in full');
     expect(readingText().children.join('')).toBe(revealed ? first.back : first.front);
-    expect(reader().findByType('status-bar').props.barStyle).toBe('dark-content');
+    expect(reader().findByType('status-bar').props.barStyle).toBe('light-content');
     expect(reader().findAllByType('safe-area-provider')).toHaveLength(1);
     const question = reader().findAllByProps({ testID: 'review-reader-question' });
     expect(question.length > 0).toBe(revealed);
     if (revealed) expect(question[0]!.findByType('text').children.join('')).toBe(first.front);
     expect(renderer!.root.findAllByType('scroll')).toHaveLength(1);
     expect(cardView().props.disabled).toBe(true);
-    expect(
-      footer()
-        .findAllByType(Button)
-        .every((node) => node.props.disabled),
-    ).toBe(true);
+    expect(controls().every((node) => node.props.disabled)).toBe(true);
     await swipe(140);
-    await press('I remember →');
+    await rate(true);
     await flip();
     expect(rig.rate).not.toHaveBeenCalled();
     expect(rig.haptic).not.toHaveBeenCalled();
@@ -493,7 +496,7 @@ it('keeps long answers and context readable without adding a scroll view to the 
 it.each([
   { action: 'Read in full', revealed: false },
   { action: 'Read in full', revealed: true },
-  { action: 'Show a hint', revealed: false },
+  { action: 'Hint', revealed: false },
   { action: 'More context', revealed: true },
 ])(
   'leaves $action (revealed=$revealed) to manage the same card without rating it',
@@ -502,7 +505,7 @@ it.each([
     await mount();
     if (revealed) await flip();
     await press(action);
-    const manage = button('Manage card').props.onPress;
+    const manage = button('Edit or delete card').props.onPress;
     await act(async () => {
       manage();
       manage();
@@ -516,7 +519,7 @@ it.each([
     expect(cardView().props.disabled).toBe(true);
     // Navigation can take a frame: callbacks from the departing review must stay inert.
     await swipe(50);
-    await press('I remember →');
+    await rate(true);
     await flip();
     expect(rig.rate).not.toHaveBeenCalled();
     expect(rig.haptic).not.toHaveBeenCalled();
@@ -524,9 +527,29 @@ it.each([
   },
 );
 
+it('offers card options that never rate or flip, and leave only through edit', async () => {
+  await mount();
+  await press('Card options');
+  expect(cardView().props.disabled).toBe(true);
+  await swipe(140);
+  await flip();
+  expect(rig.rate).not.toHaveBeenCalled();
+  expect(rig.revealHaptic).not.toHaveBeenCalled();
+  await press('Show a hint');
+  expect(rig.revealHaptic).toHaveBeenCalledOnce();
+  expect(readingText().children.join('')).toBe(first.hint);
+  await closeReader();
+  await press('Card options');
+  await press('Edit or delete card');
+  expect(rig.replace).toHaveBeenCalledExactlyOnceWith({
+    pathname: '/cards/[id]',
+    params: { id: first.id },
+  });
+});
+
 it('opens hints outside the swipe surface without flipping or saving the card', async () => {
   await mount();
-  await press('Show a hint');
+  await press('Hint');
   expect(rig.revealHaptic).toHaveBeenCalledExactlyOnceWith();
   expect(rig.haptic).not.toHaveBeenCalled();
   expect(readingText().children.join('')).toBe(first.hint);
@@ -551,13 +574,15 @@ it('tapping to reveal ticks once while flipping back stays silent without rating
   await mount();
   expect(text()).toContain(first.front);
   expect(text()).not.toContain(first.back);
-  expect(actions()).toEqual(['← Not sure', 'I remember →']);
-  expect(text()).toContain('Not sure: 3d');
-  expect(text()).toContain('Remembered: 7d');
+  expect(actions()).toEqual(['Show the answer', 'Read in full', 'Hint']);
   await flip();
   expect(rig.revealHaptic).toHaveBeenCalledExactlyOnceWith();
+  // The question stays in view above its answer.
   expect(text()).toContain(first.back);
-  expect(text()).not.toContain(first.front);
+  expect(text()).toContain(first.front);
+  expect(actions()).toEqual(['Not sure', 'I remember']);
+  expect(text()).toContain('Back in 3 days');
+  expect(text()).toContain('Back in 7 days');
   await flip();
   expect(text()).toContain(first.front);
   expect(text()).not.toContain(first.back);
@@ -568,8 +593,8 @@ it('tapping to reveal ticks once while flipping back stays silent without rating
 });
 
 it.each([
-  { dx: 140, rating: 'good', remembered: true, cue: '✓ Remembered' },
-  { dx: -140, rating: 'again', remembered: false, cue: '↺ Review later' },
+  { dx: 140, rating: 'good', remembered: true, cue: 'Remembered' },
+  { dx: -140, rating: 'again', remembered: false, cue: 'Review later' },
 ] as const)(
   'a swipe of $dx saves $rating once, confirms the outcome and shows the next question',
   async ({ dx, rating, remembered, cue }) => {
@@ -667,7 +692,6 @@ it.each([
       cardView().props.onPress();
     });
     expect(text()).toContain(first.back);
-    expect(text()).not.toContain(first.front);
     expect(rig.rate).not.toHaveBeenCalled();
     expect(rig.haptic).not.toHaveBeenCalled();
     expect(rig.revealHaptic).toHaveBeenCalledExactlyOnceWith();
@@ -683,40 +707,35 @@ it('blocks duplicate swipes, button presses and flips while saving', async () =>
       }),
   );
   await mount();
+  await flip();
   rig.cancelHaptic.mockClear();
-  await press('I remember →');
+  rig.revealHaptic.mockClear();
+  await press('I remember');
   expect(rig.cancelHaptic).toHaveBeenCalledExactlyOnceWith();
   expect(rig.rate).toHaveBeenCalledTimes(1);
   expect(rig.haptic).not.toHaveBeenCalled();
   expect(rig.revealHaptic).not.toHaveBeenCalled();
   expect(feedback()).toHaveLength(0);
-  expect(
-    footer()
-      .findAllByType(Button)
-      .every((node) => node.props.disabled),
-  ).toBe(true);
-  await press('← Not sure');
+  expect(controls().every((node) => node.props.disabled)).toBe(true);
+  await press('Not sure');
   await swipe(-160);
   await flip();
-  await press('Show a hint');
+  await press('Read in full');
+  await press('Card options');
   expect(rig.rate).toHaveBeenCalledTimes(1);
   expect(rig.cancelHaptic).toHaveBeenCalledTimes(1);
   expect(rig.haptic).not.toHaveBeenCalled();
   expect(rig.revealHaptic).not.toHaveBeenCalled();
   expect(feedback()).toHaveLength(0);
-  expect(text()).toContain(first.front);
-  expect(text()).not.toContain(first.back);
+  expect(text()).toContain(first.back);
+  expect(text()).not.toContain(second.front);
   expect(renderer!.root.findAllByType('modal')).toHaveLength(0);
   expect(text()).not.toContain('Saving your review');
   await act(async () => finish());
   expect(text()).toContain(second.front);
   expect(rig.haptic).toHaveBeenCalledExactlyOnceWith(true);
-  expect(text()).toContain('✓ Remembered');
-  expect(
-    footer()
-      .findAllByType(Button)
-      .every((node) => !node.props.disabled),
-  ).toBe(true);
+  expect(text()).toContain('Remembered');
+  expect(controls().every((node) => !node.props.disabled)).toBe(true);
 });
 
 it('reading full text and context stay silent, and an open hint cannot replay its reveal tick', async () => {
@@ -726,9 +745,9 @@ it('reading full text and context stay silent, and an open hint cannot replay it
   expect(rig.revealHaptic).not.toHaveBeenCalled();
   expect(rig.cancelHaptic).toHaveBeenCalledExactlyOnceWith();
   await closeReader();
-  await press('Show a hint');
+  await press('Hint');
   expect(rig.revealHaptic).toHaveBeenCalledExactlyOnceWith();
-  await press('Show a hint');
+  await press('Hint');
   await flip();
   expect(rig.revealHaptic).toHaveBeenCalledTimes(1);
   expect(readingText().children.join('')).toBe(first.hint);
@@ -810,28 +829,24 @@ it('a failed save preserves the current face and allows a retry', async () => {
   expect(text()).not.toContain(second.front);
   expect(rig.haptic).not.toHaveBeenCalled();
   expect(feedback()).toHaveLength(0);
-  expect(
-    footer()
-      .findAllByType(Button)
-      .every((node) => !node.props.disabled),
-  ).toBe(true);
-  await press('I remember →');
+  expect(controls().every((node) => !node.props.disabled)).toBe(true);
+  await rate(true);
   expect(rig.rate).toHaveBeenCalledTimes(2);
   expect(text()).toContain(second.front);
   expect(rig.haptic).toHaveBeenCalledExactlyOnceWith(true);
-  expect(text()).toContain('✓ Remembered');
+  expect(text()).toContain('Remembered');
 });
 
 it.each([
-  { dx: 140, remembered: true, cue: '✓ Remembered' },
-  { dx: -140, remembered: false, cue: '↺ Review later' },
+  { dx: 140, remembered: true, cue: 'Remembered' },
+  { dx: -140, remembered: false, cue: 'Review later' },
 ])(
   'keeps the last card’s $cue cue visible on session completion',
   async ({ dx, remembered, cue }) => {
     rig.data = { ...rig.data!, cards: [first] };
     await mount();
     await swipe(dx);
-    expect(text()).toContain('SESSION COMPLETE');
+    expect(text()).toContain('Session complete');
     expect(text()).not.toContain(first.front);
     expect(feedback()).toHaveLength(1);
     expect(text()).toContain(cue);
@@ -840,7 +855,7 @@ it.each([
     expect(text()).toContain(cue);
     await elapse(400);
     expect(feedback()).toHaveLength(0);
-    expect(text()).toContain('SESSION COMPLETE');
+    expect(text()).toContain('Session complete');
   },
 );
 
@@ -849,14 +864,14 @@ it('replaces rapid feedback and gives the latest outcome its own display time', 
   await swipe(140);
   await elapse(300);
   await swipe(-140);
-  expect(text()).toContain('SESSION COMPLETE');
-  expect(text()).toContain('↺ Review later');
-  expect(text()).not.toContain('✓ Remembered');
+  expect(text()).toContain('Session complete');
+  expect(text()).toContain('Review later');
+  expect(text()).not.toContain('Remembered');
   expect(feedback()).toHaveLength(1);
   expect(rig.haptic.mock.calls).toEqual([[true], [false]]);
   // The first answer's timeout must not clear the newer answer's cue.
   await elapse(300);
-  expect(text()).toContain('↺ Review later');
+  expect(text()).toContain('Review later');
   await elapse(400);
   expect(feedback()).toHaveLength(0);
 });
@@ -888,7 +903,7 @@ it('cleans up feedback when leaving a session instead of showing it in the next 
   expect(feedback()).toHaveLength(1);
   rig.params = { ...rig.params, practice: 'true' };
   await act(async () => renderer!.update(React.createElement(ReviewScreen)));
-  expect(text()).toContain('FREE PRACTICE');
+  expect(text()).toContain('Free practice');
   expect(feedback()).toHaveLength(0);
   await elapse(1000);
   expect(rig.haptic).toHaveBeenCalledTimes(1);
@@ -911,7 +926,7 @@ it('does not vibrate for an old session when its save finishes after leaving', a
   await act(async () => finish());
   expect(rig.haptic).not.toHaveBeenCalled();
   expect(feedback()).toHaveLength(0);
-  expect(text()).toContain('FREE PRACTICE');
+  expect(text()).toContain('Free practice');
   expect(text()).toContain(first.front);
 });
 
@@ -921,8 +936,8 @@ it('practice records the same ratings as daily review without repeating missed c
   await swipe(-150);
   expect(text()).toContain(second.front);
   expect(rig.rate).toHaveBeenCalledExactlyOnceWith(first.id, 'again', 0);
-  await press('I remember →');
-  expect(text()).toContain('PRACTICE COMPLETE');
+  await rate(true);
+  expect(text()).toContain('Practice complete');
   expect(text()).toContain('Your next review dates are saved.');
   expect(rig.rate).toHaveBeenCalledTimes(2);
   expect(rig.rate).toHaveBeenLastCalledWith(second.id, 'good', 0);
@@ -932,11 +947,11 @@ it('missing the only practice card completes the session instead of immediately 
   rig.params.practice = 'true';
   rig.data = { ...rig.data!, cards: [first] };
   await mount();
-  await press('Show a hint');
+  await press('Hint');
   await closeReader();
   await flip();
   await swipe(-150);
-  expect(text()).toContain('PRACTICE COMPLETE');
+  expect(text()).toContain('Practice complete');
   expect(text()).not.toContain(first.front);
   expect(text()).not.toContain(first.back);
   expect(text()).not.toContain(first.hint);
@@ -985,7 +1000,7 @@ it.each([false, true])(
     expect(source.map((item) => item.id)).toEqual([first.id, second.id, third.id]);
     expect(random).toHaveBeenCalledTimes(2);
 
-    await press('I remember →');
+    await rate(true);
     expect(text()).toContain(third.front);
     await flip();
     rig.data = {
@@ -1003,10 +1018,10 @@ it.each([false, true])(
       expect(text()).toContain(third.back);
       expect(random).toHaveBeenCalledTimes(2);
     }
-    await press('I remember →');
+    await rate(true);
     expect(text()).toContain(first.front);
-    await press('I remember →');
-    expect(text()).toContain(practice ? 'PRACTICE COMPLETE' : 'SESSION COMPLETE');
+    await rate(true);
+    expect(text()).toContain(practice ? 'Practice complete' : 'Session complete');
     expect(rig.rate.mock.calls.map(([id]) => id)).toEqual([second.id, third.id, first.id]);
   },
 );
@@ -1016,9 +1031,9 @@ it.each([false, true])('retains deck session order (practice=%s)', async (practi
   rig.params = { deckId: deck.id, practice: String(practice) };
   await mount();
   expect(text()).toContain(first.front);
-  await press('I remember →');
+  await rate(true);
   expect(text()).toContain(second.front);
-  await press('I remember →');
+  await rate(true);
   expect(rig.rate.mock.calls.map(([id]) => id)).toEqual([first.id, second.id]);
   expect(random).not.toHaveBeenCalled();
 });
@@ -1031,8 +1046,8 @@ it.each(['cardId', 'id'] as const)(
     await mount();
     expect(text()).toContain(second.front);
     expect(text()).not.toContain(first.front);
-    await press('I remember →');
-    expect(text()).toContain('SESSION COMPLETE');
+    await rate(true);
+    expect(text()).toContain('Session complete');
     expect(rig.rate).toHaveBeenCalledExactlyOnceWith(second.id, 'good', 0);
     expect(random).not.toHaveBeenCalled();
   },
@@ -1051,16 +1066,16 @@ it('opens a future-due widget card as free practice and shows its scheduled revi
   // This is the route supplied by cognitioncurator://review/<card-id>.
   rig.params = { id: second.id };
   await mount();
-  expect(text()).toContain('FREE PRACTICE');
+  expect(text()).toContain('Free practice');
   expect(text()).toContain('Next scheduled review ' + new Date(future).toLocaleDateString());
   expect(text()).toContain(second.front);
   expect(text()).not.toContain(first.front);
   expect(text()).not.toContain('All caught up.');
   await flip();
   expect(text()).toContain(second.back);
-  await press('I remember →');
+  await rate(true);
   expect(rig.rate).toHaveBeenCalledExactlyOnceWith(second.id, 'good', 0);
-  expect(text()).toContain('PRACTICE COMPLETE');
+  expect(text()).toContain('Practice complete');
   expect(random).not.toHaveBeenCalled();
 });
 
@@ -1070,14 +1085,14 @@ it('saving never inserts sync or storage-status banners into the next card or co
     rig.data = { ...rig.data!, pending: rig.data!.pending + 1 };
   });
   await mount();
-  await press('I remember →');
+  await rate(true);
   expect(text()).toContain(second.front);
   expect(text()).not.toContain('changes saved on this device');
   rig.syncState = 'syncing';
   await act(async () => renderer!.update(React.createElement(ReviewScreen)));
   expect(text()).not.toContain('Synchronizing your library');
-  await press('I remember →');
-  expect(text()).toContain('SESSION COMPLETE');
+  await rate(true);
+  expect(text()).toContain('Session complete');
   expect(text()).not.toContain('changes saved on this device');
   expect(rig.rate).toHaveBeenCalledTimes(2);
 });
@@ -1089,14 +1104,14 @@ it('accessible card actions use the same scheduling path as swipes', async () =>
   );
   expect(rig.rate).toHaveBeenCalledExactlyOnceWith(first.id, 'good', 0);
   expect(rig.haptic).toHaveBeenCalledExactlyOnceWith(true);
-  expect(text()).toContain('✓ Remembered');
+  expect(text()).toContain('Remembered');
   await act(async () =>
     cardView().props.onAccessibilityAction({ nativeEvent: { actionName: 'missed' } }),
   );
   expect(rig.rate).toHaveBeenLastCalledWith(second.id, 'again', 0);
   expect(rig.haptic.mock.calls).toEqual([[true], [false]]);
-  expect(text()).toContain('↺ Review later');
-  expect(text()).toContain('SESSION COMPLETE');
+  expect(text()).toContain('Review later');
+  expect(text()).toContain('Session complete');
 });
 
 it('offline feedback still appears during review and normal sync feedback appears outside review', async () => {
@@ -1114,7 +1129,7 @@ it('switching review mode starts a fresh session while a normal rerender does no
   await flip();
   rig.params = { ...rig.params, practice: 'true' };
   await act(async () => renderer!.update(React.createElement(ReviewScreen)));
-  expect(text()).toContain('FREE PRACTICE');
+  expect(text()).toContain('Free practice');
   expect(text()).toContain(first.front);
   expect(text()).not.toContain(first.back);
   expect(rig.rate).not.toHaveBeenCalled();
@@ -1138,8 +1153,9 @@ it.each(['question', 'answer', 'reader'])(
   'skips a current card reviewed elsewhere while viewing its %s, without counting a response',
   async (surface) => {
     await mount();
-    const staleAnswer = button('I remember →').props.onPress;
-    if (surface === 'answer') await flip();
+    await flip();
+    const staleAnswer = button('I remember').props.onPress;
+    if (surface === 'question') await flip();
     if (surface === 'reader') await press('Read in full');
     rig.data = { ...rig.data!, cards: [tomorrow(first), second] };
     await refreshReview();
@@ -1150,7 +1166,7 @@ it.each(['question', 'answer', 'reader'])(
     expect(progress()).toEqual({ min: 0, max: 1, now: 0 });
     await act(async () => staleAnswer());
     expect(rig.rate).not.toHaveBeenCalled();
-    await press('I remember →');
+    await rate(true);
     expect(rig.rate).toHaveBeenCalledExactlyOnceWith(second.id, 'good', 0);
     const completion = renderer!.root.findByType(Screen);
     expect(completion.props.title).toBe('Nicely done.');
@@ -1202,14 +1218,14 @@ it('removes a remotely reviewed queued card without adding newly due cards or re
   expect(text()).toContain(second.back);
   expect(progress()).toEqual({ min: 0, max: 2, now: 0 });
   expect(random).toHaveBeenCalledTimes(2);
-  await press('I remember →');
+  await rate(true);
   expect(text()).toContain(first.front);
   expect(progress()).toEqual({ min: 0, max: 2, now: 1 });
   // An excluded card must not return to this session if a later snapshot revives it.
   rig.data = { ...rig.data!, cards: [first, second, third, added] };
   await refreshReview();
-  await press('I remember →');
-  expect(text()).toContain('SESSION COMPLETE');
+  await rate(true);
+  expect(text()).toContain('Session complete');
   expect(rig.rate.mock.calls.map(([id]) => id)).toEqual([second.id, first.id]);
   expect(
     renderer!.root
@@ -1224,7 +1240,7 @@ it('finishes with zero responses when sync makes every queued card not due', asy
   rig.data = { ...rig.data!, cards: [tomorrow(first), tomorrow(second)] };
   await refreshReview();
   expect(renderer!.root.findByType(Screen).props.title).toBe('All caught up.');
-  expect(text()).toContain('SESSION COMPLETE');
+  expect(text()).toContain('Session complete');
   expect(
     renderer!.root
       .findByType(Screen)
@@ -1247,26 +1263,26 @@ it.each([false, true])(
       });
     });
     await mount();
-    await press('I remember →');
+    await rate(true);
     await refreshReview();
     expect(text()).toContain(first.front);
-    expect(text()).toContain('DAILY REVIEW');
-    expect(text()).not.toContain('FREE PRACTICE');
+    expect(text()).toContain('Daily review');
+    expect(text()).not.toContain('Free practice');
     expect(rig.rate).toHaveBeenCalledExactlyOnceWith(first.id, 'good', 0);
     expect(rig.haptic).not.toHaveBeenCalled();
     await act(async () => finish());
     if (specific) {
-      expect(text()).toContain('SESSION COMPLETE');
-      expect(text()).not.toContain('PRACTICE COMPLETE');
+      expect(text()).toContain('Session complete');
+      expect(text()).not.toContain('Practice complete');
     } else {
       expect(text()).toContain(second.front);
       expect(progress()).toEqual({ min: 0, max: 2, now: 1 });
       rig.mutate.mockImplementation(async (work) =>
         work({ rateCard: rig.rate } as unknown as Repository),
       );
-      await press('I remember →');
+      await rate(true);
       expect(rig.rate.mock.calls.map(([id]) => id)).toEqual([first.id, second.id]);
-      expect(text()).toContain('SESSION COMPLETE');
+      expect(text()).toContain('Session complete');
     }
   },
 );
@@ -1275,9 +1291,9 @@ it('opens a specific paused-deck card as practice and retains practice guidance 
   rig.params = { id: first.id };
   rig.data = { ...rig.data!, decks: [{ ...deck, isSilenced: true }] };
   await mount();
-  expect(text()).toContain('FREE PRACTICE');
+  expect(text()).toContain('Free practice');
   expect(text()).toContain('Practice includes cards that are not due yet.');
-  await press('I remember →');
-  expect(text()).toContain('PRACTICE COMPLETE');
+  await rate(true);
+  expect(text()).toContain('Practice complete');
   expect(rig.rate).toHaveBeenCalledExactlyOnceWith(first.id, 'good', 0);
 });

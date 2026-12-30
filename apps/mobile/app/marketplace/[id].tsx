@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Image, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useStore } from '../../src/store';
 import { useCommunityResource } from '../../src/community-api';
@@ -11,7 +11,8 @@ import {
   MarketplaceToggle,
   MarketplaceUsageConsent,
 } from '../../src/marketplace-ui';
-import { DeckArtwork } from '../../src/brand-patterns';
+import { coverFor } from '../../src/covers';
+import { CoverArt, useDeckPhoto } from '../../src/deck-cover';
 import { Back, Button, Panel, Screen, Text, s } from '../../src/ui';
 
 export default function MarketplaceDetail() {
@@ -24,6 +25,8 @@ function MarketplaceDetailForAccount({ id }: { id: string }) {
     marketplaceApi.detail(ownerId, id),
   );
   const listing = result.data?.listing;
+  const cover = listing && coverFor({ id, ...listing.deck });
+  const { photo, onError } = useDeckPhoto(listing?.deck.imageDataUrl);
   const owned = listing?.publisher.id === result.ownerId;
   const original =
     listing?.sourceDeckId && data.decks.find((deck) => deck.id === listing.sourceDeckId);
@@ -73,28 +76,38 @@ function MarketplaceDetailForAccount({ id }: { id: string }) {
   return (
     <Screen
       title={listing?.deck.name ?? 'Deck preview'}
-      eyebrow="MARKETPLACE"
-      leading={<Back label="Marketplace" onPress={() => router.dismissTo('/marketplace')} />}
-      action={
-        listing ? (
-          <DeckArtwork
-            id={id}
-            color={listing.deck.color}
-            icon={listing.deck.icon}
-            imageDataUrl={listing.deck.imageDataUrl}
-            size={60}
-          />
-        ) : undefined
+      cover={cover?.palette}
+      leading={
+        <Back
+          label="Discover"
+          color={cover?.palette.text}
+          onPress={() => router.dismissTo({ pathname: '/decks', params: { side: 'discover' } })}
+        />
       }
-      subtitle={
-        listing
-          ? 'By ' +
-            listing.publisher.name +
-            ' · ' +
-            listing.cardCount +
-            ' cards · Version ' +
-            listing.version
-          : undefined
+      art={
+        listing &&
+        cover && (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 16 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[s.sectionTitle, { color: cover.palette.text }]}>
+                {listing.cardCount} cards
+              </Text>
+              <Text style={[s.body, { color: cover.palette.text }]}>
+                By {listing.publisher.name}, version {listing.version}
+              </Text>
+            </View>
+            {photo ? (
+              <Image
+                source={{ uri: photo }}
+                accessible={false}
+                onError={onError}
+                style={{ width: 150, height: 100, borderRadius: 6 }}
+              />
+            ) : (
+              <CoverArt cover={cover} width={150} />
+            )}
+          </View>
+        )
       }
     >
       <MarketplaceFeedback
@@ -106,9 +119,9 @@ function MarketplaceDetailForAccount({ id }: { id: string }) {
         <>
           {!!listing.deck.description && <Text style={s.body}>{listing.deck.description}</Text>}
           <MarketplaceMetrics listing={listing} />
-          <Panel tint>
+          <Panel>
             <Text style={s.sectionTitle}>
-              {owned ? 'Your published snapshot.' : 'A copy to make your own.'}
+              {owned ? 'Your published snapshot' : 'Yours to keep and change'}
             </Text>
             <Text style={s.body}>
               {owned
@@ -173,7 +186,7 @@ function MarketplaceDetailForAccount({ id }: { id: string }) {
             ) : (
               <Button
                 title={listing.download ? 'Sync downloaded copy' : 'Download deck'}
-                size="compact"
+                icon="download"
                 disabled={!!result.busy}
                 loading={result.busy === 'download'}
                 onPress={() => void download()}
@@ -193,17 +206,24 @@ function MarketplaceDetailForAccount({ id }: { id: string }) {
               </Text>
             )}
           </Panel>
-          <Text style={s.eyebrow}>A FEW CARDS INSIDE</Text>
-          {result.data?.cards.map((card, index) => (
-            <Panel key={index} style={{ padding: 20 }}>
-              <Text style={s.label}>{card.front}</Text>
-              <Text style={s.body}>{card.back}</Text>
-              {!!card.hint && <Text style={s.caption}>Hint: {card.hint}</Text>}
-              {card.aiGenerated && (
-                <Text style={s.caption}>AI assisted · check important details</Text>
-              )}
-            </Panel>
-          ))}
+          <Text accessibilityRole="header" style={s.sectionTitle}>
+            A few cards inside
+          </Text>
+          <View style={[s.list, { marginTop: -12 }]}>
+            {result.data?.cards.map((card, index) => (
+              <View
+                key={index}
+                style={[s.listRow, { flexDirection: 'column', alignItems: 'stretch', gap: 4 }]}
+              >
+                <Text style={s.rowTitle}>{card.front}</Text>
+                <Text style={s.body}>{card.back}</Text>
+                {!!card.hint && <Text style={s.caption}>Hint: {card.hint}</Text>}
+                {card.aiGenerated && (
+                  <Text style={s.caption}>AI assisted · check important details</Text>
+                )}
+              </View>
+            ))}
+          </View>
           {!owned && <MarketplaceSafety key={listing.id} listing={listing} />}
         </>
       )}

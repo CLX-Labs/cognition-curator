@@ -49,6 +49,7 @@ vi.mock('../src/ui', () => ({
     React.createElement('panel', {}, children),
   Button: (props: object) => React.createElement('button', props),
   Back: () => null,
+  fonts: {},
   s: {},
 }));
 import TokensScreen from '../app/tokens';

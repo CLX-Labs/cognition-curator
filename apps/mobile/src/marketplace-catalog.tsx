@@ -1,19 +1,23 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import type { MarketplaceListing } from '@recollect/contracts';
 import { useCommunityResource } from './community-api';
 import { marketplaceApi } from './marketplace-api';
-import {
-  MarketplaceFeedback,
-  MarketplaceGuidelines,
-  MarketplaceListingCard,
-} from './marketplace-ui';
-import { Button, Choices, Empty, Field, Row, Text, s } from './ui';
+import { Icon } from './icon';
+import { MarketplaceFeedback, MarketplaceListingCard, openGuidelines } from './marketplace-ui';
+import { CoverGrid } from './shelf';
+import { Button, Empty, MenuButton, colors, s } from './ui';
 
 /** Browse and search published decks, or manage your own. */
-export default function MarketplaceCatalog() {
-  const [search, setSearch] = useState('');
+export default function MarketplaceCatalog({
+  search,
+  revision = 0,
+}: {
+  search: string;
+  /** Changes when the page is pulled to refresh. */
+  revision?: number;
+}) {
   const [query, setQuery] = useState('');
   const [mine, setMine] = useState(false);
   const result = useCommunityResource('marketplace:' + mine + ':' + query, (ownerId) =>
@@ -48,98 +52,71 @@ export default function MarketplaceCatalog() {
         cursor: page.nextCursor,
       }));
   }
+  // Searching waits for a pause in typing; pulling the page down asks again.
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), search ? 350 : 0);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const asked = useRef(revision);
+  useEffect(() => {
+    if (asked.current === revision) return;
+    asked.current = revision;
+    void result.refresh();
+  }, [revision]);
   return (
     <>
-      <Choices
-        options={[
-          { value: 'all', title: 'Browse decks' },
-          { value: 'mine', title: 'My publications' },
-        ]}
-        selected={mine ? 'mine' : 'all'}
-        disabled={!!result.busy}
-        onSelect={(value) => setMine(value === 'mine')}
-      />
-      {!mine && (
-        <View style={[s.row, { gap: 8 }]}>
-          <View style={{ flex: 1 }}>
-            <Field
-              label="Find something to learn"
-              hideLabel
-              icon="search"
-              placeholder="Name or subject"
-              value={search}
-              onChangeText={setSearch}
-              returnKeyType="search"
-              autoCorrect={false}
-              maxLength={100}
-              onSubmitEditing={() => setQuery(search.trim())}
-            />
-          </View>
-          <Button
-            title="Search"
-            size="compact"
-            variant="secondary"
-            disabled={!!result.busy}
-            onPress={() => setQuery(search.trim())}
-          />
-        </View>
-      )}
-      {mine && (
-        <Text style={s.body}>
-          Publish from a deck in your library. Changes stay private until you explicitly update its
-          published copy.
-        </Text>
-      )}
+      <View style={[s.between, { justifyContent: 'flex-end' }]}>
+        <MenuButton
+          title={mine ? 'Published' : 'Everyone'}
+          icon={mine ? 'share' : 'external'}
+          label={mine ? 'Showing my publications' : 'Showing all published decks'}
+          disabled={!!result.busy}
+          items={[
+            { title: 'Everyone’s decks', selected: !mine, onPress: () => setMine(false) },
+            { title: 'My publications', selected: mine, onPress: () => setMine(true) },
+          ]}
+        />
+        <MenuButton
+          icon="more"
+          size={36}
+          label="Marketplace options"
+          items={[
+            {
+              title: 'Downloads & practice privacy',
+              icon: 'download',
+              onPress: () => router.push('/marketplace/downloads'),
+            },
+            { title: 'Community guidelines', icon: 'info', onPress: openGuidelines },
+          ]}
+        />
+      </View>
       <MarketplaceFeedback
         loading={result.loading}
         error={result.error}
         retry={() => void result.refresh()}
       />
-      {!!listings.length && (
-        <View style={s.list}>
-          {listings.map((listing) => (
-            <MarketplaceListingCard key={listing.id} listing={listing} />
-          ))}
-        </View>
-      )}
+      <CoverGrid
+        items={listings}
+        render={(listing, width) => (
+          <MarketplaceListingCard key={listing.id} listing={listing} width={width} />
+        )}
+      />
       {!!result.data && !listings.length && !result.loading && (
         <Empty
           title={mine ? 'Nothing published yet' : query ? 'No decks found' : 'Nothing here yet'}
-          detail={
-            mine
-              ? 'Open a deck’s options and choose Marketplace to publish a copy.'
-              : query
-                ? 'Try a broader subject or another search.'
-                : 'Community decks will appear here as people publish them.'
-          }
+          detail={mine ? 'Publish from any deck’s menu.' : undefined}
+          art={<Icon name="external" size={56} color={colors.bar} />}
         />
       )}
       {!!cursor && (
         <Button
           title="More decks"
           variant="secondary"
-          size="compact"
           disabled={!!result.busy}
           loading={result.busy === 'more'}
           onPress={() => void nextPage()}
         />
       )}
-      <View style={s.list}>
-        <Row
-          icon="download"
-          title="Downloads & practice privacy"
-          detail="Choose what your practice contributes."
-          onPress={() => router.push('/marketplace/downloads')}
-        />
-        <Row
-          icon="sync"
-          title="Refresh"
-          onPress={() => {
-            if (!result.busy && !result.loading) void result.refresh();
-          }}
-        />
-      </View>
-      <MarketplaceGuidelines />
     </>
   );
 }

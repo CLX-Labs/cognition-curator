@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
-import * as Linking from 'expo-linking';
-import { useStore } from './store';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Form, Host } from '@expo/ui/swift-ui';
 import { shareJSON } from './export';
-import { Button, Field, Panel, Screen, Text, colors, s } from './ui';
+import { ActionRow, FieldRow, Note, Section, ValueRow, WebRow } from './form';
+import { Sheet } from './sheet';
+import { useStore } from './store';
+import { Button, Text, colors, s } from './ui';
 import PublicLinks from './public-links';
 
-export function AccountDeletionPanel() {
+export function AccountDeletionForm() {
   const { session, repository, data, requestAccountDeletion, deletionBusy } = useStore();
-  const [open, setOpen] = useState(false);
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -35,93 +36,59 @@ export function AccountDeletionPanel() {
     }
   }
   return (
-    <Panel>
-      {open && <Text style={s.sectionTitle}>Delete your account</Text>}
-      {!open ? (
-        <Button
-          title="Delete account…"
-          variant="ghost"
-          size="compact"
-          onPress={() => setOpen(true)}
+    <>
+      <Section
+        title="Permanent"
+        footer="After acceptance, this signed-in account’s current cards, drafts, profile cache and widget data are removed from this device. Permanent server deletion may remain pending while it is processed. This cannot be undone."
+      >
+        <Note>
+          Request permanent deletion of this Recollect account and its library. Access is disabled
+          when the server accepts the request. Friends lose shared recall access; independent deck
+          copies they already imported remain theirs.
+        </Note>
+      </Section>
+      <Section footer="Deleting your Recollect account does not cancel an Apple subscription. Cancel it in your Apple account settings before deleting this account. Unused tokens are removed with your account.">
+        <WebRow
+          title="Manage Apple subscriptions"
+          url="https://apps.apple.com/account/subscriptions"
         />
-      ) : (
-        <>
-          <Text style={s.body}>
-            Request permanent deletion of this Recollect account and its library. Access is disabled
-            when the server accepts the request. Friends lose shared recall access; independent deck
-            copies they already imported remain theirs.
-          </Text>
-          <Text style={s.caption}>
-            After acceptance, this signed-in account’s current cards, drafts, profile cache and
-            widget data are removed from this device. Permanent server deletion may remain pending
-            while it is processed. This cannot be undone.
-          </Text>
-          <Text style={s.caption}>
-            Deleting your Recollect account does not cancel an Apple subscription. Cancel it in your
-            Apple account settings before deleting this account. Unused tokens are removed with your
-            account.
-          </Text>
-          <Button
-            title="Manage Apple subscriptions"
-            variant="ghost"
-            size="compact"
-            onPress={() => void Linking.openURL('https://apps.apple.com/account/subscriptions')}
-          />
-          <Text style={s.caption}>
-            Files you exported and original legacy recovery stores are separate. They are not
-            automatically erased because they may contain another account’s data. Contact support if
-            you need help removing them.
-          </Text>
-          {!!data.pending && (
-            <Text style={[s.body, { color: colors.danger }]}>
-              {data.pending} unsynced changes will be removed from this device. Export a copy before
-              continuing if you want to keep them.
-            </Text>
-          )}
-          <Button
-            title="Export my library first"
-            variant="secondary"
-            size="compact"
-            loading={exporting}
-            disabled={deletionBusy || exporting}
-            onPress={() => void exportFirst()}
-          />
-          <Field
-            label="Type DELETE to confirm"
-            value={confirmation}
-            onChangeText={setConfirmation}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            editable={!deletionBusy}
-            maxLength={6}
-          />
-          {!!error && (
-            <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
-              {error}
-            </Text>
-          )}
-          <Button
-            title="Confirm with Apple & request deletion"
-            variant="danger"
-            size="compact"
-            loading={deletionBusy}
-            disabled={confirmation !== 'DELETE' || deletionBusy || exporting}
-            onPress={() => void submit()}
-          />
-          <Button
-            title="Keep my account"
-            variant="ghost"
-            size="compact"
-            disabled={deletionBusy}
-            onPress={() => {
-              setOpen(false);
-              setConfirmation('');
-              setError(null);
-            }}
-          />
-        </>
-      )}
-    </Panel>
+      </Section>
+      <Section footer="Files you exported and original legacy recovery stores are separate. They are not automatically erased because they may contain another account’s data. Contact support if you need help removing them.">
+        {!!data.pending && (
+          <Note tone="danger">
+            {data.pending +
+              ' unsynced changes will be removed from this device. Export a copy before continuing if you want to keep them.'}
+          </Note>
+        )}
+        <ActionRow
+          title="Export my library first"
+          icon="share"
+          loading={exporting}
+          disabled={deletionBusy || exporting}
+          onPress={() => void exportFirst()}
+        />
+      </Section>
+      <Section title="Type DELETE to confirm">
+        <FieldRow
+          label="Type DELETE to confirm"
+          placeholder="DELETE"
+          value={confirmation}
+          onChangeText={setConfirmation}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          editable={!deletionBusy}
+          maxLength={6}
+        />
+        {!!error && <Note tone="danger">{error}</Note>}
+        <ActionRow
+          title="Confirm with Apple & request deletion"
+          destructive
+          loading={deletionBusy}
+          disabled={confirmation !== 'DELETE' || deletionBusy || exporting}
+          onPress={() => void submit()}
+        />
+      </Section>
+    </>
   );
 }
 
@@ -135,97 +102,108 @@ export function AccountDeletionRecoveryScreen() {
   if (!record) return null;
   const receipt = record.receipt;
   return (
-    <Screen
-      title={receipt ? 'Deletion request received' : 'Check your deletion request'}
-      eyebrow="Your account"
-      syncFeedback="errors"
-    >
-      <Panel>
-        <Text style={s.body}>
-          {receipt
-            ? receipt.status === 'completed'
-              ? 'The server confirmed permanent account deletion. Finish removing its data from this device.'
-              : 'Your account is disabled and permanent deletion is pending. We are removing its data from this device.'
-            : 'The connection ended before the deletion request could be confirmed. Confirm with Apple to safely check or retry the same request. This screen will not guess whether deletion completed.'}
-        </Text>
-        {!!deletionError && (
-          <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
-            {deletionError}
-          </Text>
-        )}
-        <Button
-          title={receipt ? 'Finish removing local data' : 'Confirm with Apple & check request'}
-          loading={deletionBusy}
-          disabled={deletionBusy}
-          onPress={() => void retryAccountDeletion()}
-        />
-        <Text selectable style={s.caption}>
-          Request reference: {record.receipt?.requestId ?? record.operationId}
-        </Text>
-        <Text style={s.caption}>
-          Your other accounts and their local libraries are not removed.
-        </Text>
-      </Panel>
-      <PublicLinks />
-    </Screen>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <Host style={{ flex: 1 }} useViewportSizeMeasurement>
+        <Form>
+          <Section
+            title={receipt ? 'Deletion request received' : 'Check your deletion request'}
+            footer="Your other accounts and their local libraries are not removed."
+          >
+            <Note>
+              {receipt
+                ? receipt.status === 'completed'
+                  ? 'The server confirmed permanent account deletion. Finish removing its data from this device.'
+                  : 'Your account is disabled and permanent deletion is pending. We are removing its data from this device.'
+                : 'The connection ended before the deletion request could be confirmed. Confirm with Apple to safely check or retry the same request. This screen will not guess whether deletion completed.'}
+            </Note>
+            {!!deletionError && <Note tone="danger">{deletionError}</Note>}
+            <ActionRow
+              title={receipt ? 'Finish removing local data' : 'Confirm with Apple & check request'}
+              strong
+              loading={deletionBusy}
+              disabled={deletionBusy}
+              onPress={() => void retryAccountDeletion()}
+            />
+            <ValueRow title="Reference" value={record.receipt?.requestId ?? record.operationId} />
+          </Section>
+          <Section>
+            <PublicLinks />
+          </Section>
+        </Form>
+      </Host>
+    </SafeAreaView>
   );
 }
 
-export function DeletionReceiptNotice() {
+/** What happened to a deleted account, one tap away on the welcome screen. */
+export function DeletionReceiptNotice({ color }: { color: string }) {
   const {
     deletionRecovery: record,
     deletionError,
     deletionBusy,
     retryAccountDeletion,
   } = useStore();
+  const [open, setOpen] = useState(false);
   if (!record?.receipt || !record.localCleared) return null;
   const receipt = record.receipt;
+  const completed = receipt.status === 'completed';
   return (
-    <Panel tint>
-      <Text style={s.sectionTitle}>
-        {receipt.status === 'completed' ? 'Your account was deleted' : 'Account deletion requested'}
-      </Text>
-      <Text style={s.body}>
-        {receipt.status === 'completed'
-          ? 'Permanent server deletion is complete. Its current Recollect library, sign-in and widget data were removed from this device.'
-          : 'Your account is disabled. Its current Recollect library, sign-in and widget data were removed from this device. Permanent server deletion is still pending.'}
-      </Text>
-      <Text style={s.caption}>
-        User-exported files and original legacy recovery stores are separate and may remain on this
-        device. Support can help with those files.
-      </Text>
-      {receipt.status === 'pending' && (
-        <>
-          <Text style={s.caption}>
-            {receipt.actionRequired === 'contact_support'
-              ? 'Support needs to help finish this request. Use the support link below and include your request reference.'
-              : receipt.actionRequired === 'reauthenticate'
-                ? 'Confirm with Apple again to help finish deletion of your Sign in with Apple connection.'
-                : 'The server will process this request. You can check its status with Apple.'}
-          </Text>
-          {receipt.estimatedCompletionDays !== null && (
-            <Text style={s.caption}>
-              Estimated completion: within {receipt.estimatedCompletionDays} days.
-            </Text>
-          )}
-          <Button
-            title="Check deletion status with Apple"
-            variant="secondary"
-            size="compact"
-            loading={deletionBusy}
-            disabled={deletionBusy}
-            onPress={() => void retryAccountDeletion()}
-          />
-        </>
-      )}
-      {!!deletionError && (
-        <Text accessibilityRole="alert" style={[s.caption, { color: colors.danger }]}>
-          {deletionError}
+    <>
+      <Button
+        fit
+        size="compact"
+        variant="inverse"
+        icon="info"
+        title={completed ? 'Account deleted' : 'Account deletion requested'}
+        color={color}
+        onPress={() => setOpen(true)}
+      />
+      <Sheet
+        open={open}
+        title={completed ? 'Your account was deleted' : 'Account deletion requested'}
+        onClose={() => setOpen(false)}
+      >
+        <Text style={s.body}>
+          {completed
+            ? 'Permanent server deletion is complete. Its current Recollect library, sign-in and widget data were removed from this device.'
+            : 'Your account is disabled. Its current Recollect library, sign-in and widget data were removed from this device. Permanent server deletion is still pending.'}
         </Text>
-      )}
-      <Text selectable style={s.caption}>
-        Request reference: {record.receipt.requestId}
-      </Text>
-    </Panel>
+        <Text style={s.caption}>
+          User-exported files and original legacy recovery stores are separate and may remain on
+          this device. Support can help with those files.
+        </Text>
+        {!completed && (
+          <>
+            <Text style={s.caption}>
+              {receipt.actionRequired === 'contact_support'
+                ? 'Support needs to help finish this request. Use the support link on the welcome screen and include your request reference.'
+                : receipt.actionRequired === 'reauthenticate'
+                  ? 'Confirm with Apple again to help finish deletion of your Sign in with Apple connection.'
+                  : 'The server will process this request. You can check its status with Apple.'}
+            </Text>
+            {receipt.estimatedCompletionDays !== null && (
+              <Text style={s.caption}>
+                Estimated completion: within {receipt.estimatedCompletionDays} days.
+              </Text>
+            )}
+            <Button
+              title="Check deletion status with Apple"
+              variant="secondary"
+              loading={deletionBusy}
+              disabled={deletionBusy}
+              onPress={() => void retryAccountDeletion()}
+            />
+          </>
+        )}
+        {!!deletionError && (
+          <Text accessibilityRole="alert" style={[s.caption, { color: colors.danger }]}>
+            {deletionError}
+          </Text>
+        )}
+        <Text selectable style={s.caption}>
+          Request reference: {receipt.requestId}
+        </Text>
+      </Sheet>
+    </>
   );
 }

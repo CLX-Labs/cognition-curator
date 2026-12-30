@@ -18,8 +18,8 @@ export default function LandingShelf({
   play = true,
   largest = 156,
 }: {
-  decks: { deck: CoverDeck; caption?: string }[];
-  /** The shelf and its captions. */
+  decks: { deck: CoverDeck }[];
+  /** The shelf. */
   color?: string;
   play?: boolean;
   largest?: number;
@@ -32,7 +32,14 @@ export default function LandingShelf({
   );
   return (
     <View onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.width)}>
-      <View style={{ flexDirection: 'row', gap: GAP, paddingHorizontal: GAP }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'center',
+          gap: GAP,
+          paddingHorizontal: GAP,
+        }}
+      >
         {shown.map(({ deck }, index) => (
           <Land key={deck.id} index={index} delay={90} play={play}>
             <DeckCover deck={deck} width={width} />
@@ -45,25 +52,11 @@ export default function LandingShelf({
         color={color}
         style={{ height: 6, borderRadius: 3 }}
       />
-      {shown.some((item) => item.caption) && (
-        <View style={{ flexDirection: 'row', gap: GAP, paddingHorizontal: GAP, paddingTop: 10 }}>
-          {shown.map(({ deck, caption }) => (
-            <Text
-              key={deck.id}
-              accessibilityLabel={deck.name + ', ' + caption}
-              maxFontSizeMultiplier={1.4}
-              style={{ width, fontSize: 14.5, lineHeight: 19, fontWeight: '700', color }}
-            >
-              {caption}
-            </Text>
-          ))}
-        </View>
-      )}
       {decks.length > POSTERS && (
         <Text
           style={{ paddingHorizontal: GAP, paddingTop: 4, fontSize: 14.5, lineHeight: 19, color }}
         >
-          and {decks.length - POSTERS} more
+          +{decks.length - POSTERS}
         </Text>
       )}
     </View>

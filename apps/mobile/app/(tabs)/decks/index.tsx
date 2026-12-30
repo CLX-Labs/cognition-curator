@@ -1,79 +1,79 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { categoryForDeck, scheduledReviewEnabled, type Deck } from '@recollect/contracts';
-import { colors } from '../../src/brand';
-import { dueDayLabel, nextDueByDeck, plural } from '../../src/forecast';
-import { Icon } from '../../src/icon';
-import { ArrivalGroup, Rise } from '../../src/motion';
-import MarketplaceCatalog from '../../src/marketplace-catalog';
-import { activeDeck, dueCards } from '../../src/repository';
-import { CoverGrid, Shelf, ShelfDeck, type DeckStatus } from '../../src/shelf';
-import StarterShelf from '../../src/starter-shelf';
-import { useStore } from '../../src/store';
-import { Button, Empty, Field, IconButton, Screen, Text, s } from '../../src/ui';
+import { colors, gutter } from '../../../src/brand';
+import { ContextMenu } from '../../../src/context-menu';
+import { useDeckActions } from '../../../src/deck-actions';
+import { dueDayLabel, nextDueByDeck, plural } from '../../../src/forecast';
+import { Icon } from '../../../src/icon';
+import MarketplaceCatalog from '../../../src/marketplace-catalog';
+import { ArrivalGroup, Rise } from '../../../src/motion';
+import { activeDeck, dueCards } from '../../../src/repository';
+import { CoverGrid, ShelfDeck, type CoverMark } from '../../../src/shelf';
+import { useStore } from '../../../src/store';
+import { Button, Choices, Empty, Screen, SyncNotice, Text, s } from '../../../src/ui';
 
 type Side = 'library' | 'discover';
 
 export default function Library() {
   const params = useLocalSearchParams<{ side?: string }>();
+  const { sync, syncState } = useStore();
   const [side, setSide] = useState<Side>(params.side === 'discover' ? 'discover' : 'library');
-  // A link opens one side; afterwards the headings are in charge again.
+  const [search, setSearch] = useState('');
+  const [revision, setRevision] = useState(0);
+  // A link opens one side; afterwards the control is in charge again.
   useEffect(() => {
     if (!params.side) return;
     setSide(params.side === 'discover' ? 'discover' : 'library');
     router.setParams({ side: undefined });
   }, [params.side]);
+  const discover = side === 'discover';
   return (
     <Screen
-      heading={
-        <View
-          accessibilityRole="tablist"
-          style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 }}
-        >
-          {(
-            [
-              ['library', 'Library'],
-              ['discover', 'Discover'],
-            ] as const
-          ).map(([value, title]) => (
-            <Text
-              key={value}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: side === value }}
-              onPress={() => setSide(value)}
-              style={[s.title, { paddingVertical: 4 }, side !== value && { color: colors.faint }]}
-            >
-              {title}
-            </Text>
-          ))}
-        </View>
-      }
-      action={
-        <IconButton
-          icon="plus"
-          label="New deck"
-          size={26}
-          onPress={() => router.push('/decks/new')}
-        />
-      }
+      large
+      title="Library"
+      right={[
+        {
+          label: 'Categories and review rules',
+          icon: 'sliders',
+          onPress: () => router.push('/categories'),
+        },
+        { label: 'New deck', icon: 'plus', onPress: () => router.push('/decks/new') },
+      ]}
+      search={{ placeholder: discover ? 'Find something to learn' : 'Decks', onChange: setSearch }}
+      refresh={{
+        busy: !discover && syncState === 'syncing',
+        run: () => (discover ? setRevision((value) => value + 1) : void sync()),
+      }}
     >
-      {side === 'discover' ? (
-        <MarketplaceCatalog />
+      <Choices<Side>
+        label="Library or Discover"
+        options={[
+          { value: 'library', title: 'My decks' },
+          { value: 'discover', title: 'Discover' },
+        ]}
+        selected={side}
+        onSelect={setSide}
+      />
+      {discover ? (
+        <MarketplaceCatalog search={search} revision={revision} />
       ) : (
-        <ArrivalGroup>
-          <Shelves />
-        </ArrivalGroup>
+        <>
+          <SyncNotice />
+          <ArrivalGroup>
+            <Shelves search={search} onDiscover={() => setSide('discover')} />
+          </ArrivalGroup>
+        </>
       )}
     </Screen>
   );
 }
 
-function Shelves() {
+function Shelves({ search, onDiscover }: { search: string; onDiscover(): void }) {
   const { data } = useStore();
-  const [search, setSearch] = useState('');
+  const actions = useDeckActions();
   const query = search.trim().toLocaleLowerCase();
-  const due = dueCards(data);
   const next = nextDueByDeck(data);
   const tally = (cards: { deckId: string }[]) => {
     const counts = new Map<string, number>();
@@ -81,7 +81,7 @@ function Shelves() {
     return counts;
   };
   const cardCounts = tally(data.cards);
-  const dueCounts = tally(due);
+  const dueCounts = tally(dueCards(data));
   const decks = data.decks.filter((deck) =>
     [deck.name, deck.description].some((value) => value.toLocaleLowerCase().includes(query)),
   );
@@ -97,141 +97,110 @@ function Shelves() {
     }))
     .filter((shelf) => shelf.decks.length);
 
-  function standing(deck: Deck, index: number) {
-    const cards = cardCounts.get(deck.id) ?? 0;
+  function standing(deck: Deck, width: number, index: number) {
     const waiting = dueCounts.get(deck.id) ?? 0;
     const paused = !activeDeck(deck) || !scheduledReviewEnabled(data.reviewSettings, deck.id);
+    const local = deck.version === 0;
     const at = next.get(deck.id);
-    const text = plural(cards, 'card');
-    const status: DeckStatus = waiting
-      ? { strong: waiting + ' due', text }
-      : { text: (paused ? 'Paused\n' : at ? dueDayLabel(at) + '\n' : '') + text };
-    const note = deck.version === 0 ? 'On this device' : undefined;
+    const mark: CoverMark | undefined = waiting
+      ? { count: waiting }
+      : paused
+        ? { icon: 'pause' }
+        : local
+          ? { icon: 'offline' }
+          : undefined;
     return (
       <Rise key={deck.id} index={index}>
-        <ShelfDeck
-          deck={deck}
-          width={100}
-          height={140}
-          status={status}
-          note={note}
-          label={[
-            'Open ' + deck.name,
-            text,
-            paused
-              ? 'reviews paused'
-              : waiting
-                ? waiting + ' due'
-                : at
-                  ? 'next review ' + dueDayLabel(at)
-                  : '',
-            note,
-          ]
-            .filter(Boolean)
-            .join(', ')}
-          onPress={() => router.push({ pathname: '/decks/[id]', params: { id: deck.id } })}
-        />
+        <ContextMenu groups={actions.menu(deck)}>
+          <ShelfDeck
+            deck={deck}
+            width={width}
+            mark={mark}
+            label={[
+              'Open ' + deck.name,
+              plural(cardCounts.get(deck.id) ?? 0, 'card'),
+              paused
+                ? 'reviews paused'
+                : waiting
+                  ? waiting + ' due'
+                  : at
+                    ? 'next review ' + dueDayLabel(at)
+                    : '',
+              local ? 'on this device' : '',
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            onPress={() => router.push({ pathname: '/decks/[id]', params: { id: deck.id } })}
+          />
+        </ContextMenu>
       </Rise>
     );
   }
 
   if (!data.decks.length)
     return (
-      <>
-        <Empty
-          title="Your shelf is empty"
-          detail="Every deck you make or download gets a cover and stands here. Start with one of these, or pick your own subject."
-        />
-        <StarterShelf width={132} />
-        <View style={{ gap: 10 }}>
-          <Button
-            title="Create your first deck"
-            icon="plus"
-            onPress={() => router.navigate('/generate')}
-          />
-          <Button
-            title="Browse ready-made decks"
-            variant="secondary"
-            onPress={() => router.setParams({ side: 'discover' })}
-          />
-        </View>
-      </>
-    );
-  return (
-    <>
-      <View style={[s.row, { gap: 8, marginTop: -10 }]}>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="Search decks"
-            hideLabel
-            icon="search"
-            placeholder={'Search ' + plural(data.decks.length, 'deck')}
-            value={search}
-            onChangeText={setSearch}
-            autoCorrect={false}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-          />
-        </View>
-        <IconButton
-          icon="sliders"
-          label="Categories and review rules"
-          background={colors.surface}
-          onPress={() => router.push('/categories')}
-        />
-      </View>
-      {query || shelves.length < 2
-        ? !!decks.length && <CoverGrid>{decks.map(standing)}</CoverGrid>
-        : shelves.map((shelf) => {
-            const waiting = shelf.decks.reduce(
-              (total, deck) => total + (dueCounts.get(deck.id) ?? 0),
-              0,
-            );
-            return (
-              <View key={shelf.id ?? 'uncategorized'} style={{ gap: 10 }}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    'Open ' +
-                    shelf.name +
-                    ', ' +
-                    plural(shelf.decks.length, 'deck') +
-                    ', ' +
-                    waiting +
-                    ' due'
-                  }
-                  onPress={() =>
-                    router.push({
-                      pathname: '/categories/[id]',
-                      params: { id: shelf.id ?? 'uncategorized' },
-                    })
-                  }
-                  style={({ pressed }) => [s.between, { minHeight: 32 }, pressed && s.pressed]}
-                >
-                  <Text style={[s.sectionTitle, { flexShrink: 1 }]}>{shelf.name}</Text>
-                  <View style={[s.row, { gap: 4 }]}>
-                    {!!waiting && <Text style={s.body}>{waiting} due</Text>}
-                    <Icon name="forward" size={16} color={colors.faint} />
-                  </View>
-                </Pressable>
-                <Shelf>{shelf.decks.map(standing)}</Shelf>
-              </View>
-            );
-          })}
-      {!decks.length && (
-        <Empty
-          title="No decks found"
-          detail="Try another name or subject."
-          action={
+      <Empty
+        title="Your shelf is empty"
+        art={<Icon name="library" size={64} color={colors.bar} />}
+        action={
+          <View style={{ gap: 10 }}>
             <Button
-              title="Clear search"
-              variant="secondary"
-              size="compact"
-              onPress={() => setSearch('')}
+              title="Create a deck"
+              icon="spark"
+              onPress={() => router.navigate('/generate')}
             />
+            <Button title="Browse decks" icon="external" variant="secondary" onPress={onDiscover} />
+          </View>
+        }
+      />
+    );
+  if (!decks.length)
+    return (
+      <Empty title="No decks found" art={<Icon name="library" size={56} color={colors.bar} />} />
+    );
+  if (query || shelves.length < 2) return <CoverGrid items={decks} render={standing} />;
+  return shelves.map((shelf) => {
+    const waiting = shelf.decks.reduce((total, deck) => total + (dueCounts.get(deck.id) ?? 0), 0);
+    return (
+      <View key={shelf.id ?? 'uncategorized'} style={{ gap: 12 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            'Open ' +
+            shelf.name +
+            ', ' +
+            plural(shelf.decks.length, 'deck') +
+            ', ' +
+            waiting +
+            ' due'
           }
-        />
-      )}
-    </>
-  );
+          onPress={() =>
+            router.push({
+              pathname: '/categories/[id]',
+              params: { id: shelf.id ?? 'uncategorized' },
+            })
+          }
+          style={({ pressed }) => [styles.heading, pressed && s.pressed]}
+        >
+          <Text style={[s.sectionTitle, { flexShrink: 1 }]}>{shelf.name}</Text>
+          <Icon name="forward" size={14} color={colors.faint} weight="bold" />
+        </Pressable>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -gutter, marginVertical: -SHADOW }}
+          contentContainerStyle={{ paddingHorizontal: gutter, paddingVertical: SHADOW, gap: 16 }}
+        >
+          {shelf.decks.map((deck, index) => standing(deck, 132, index))}
+        </ScrollView>
+      </View>
+    );
+  });
 }
+
+/** Room for the covers' shadows and corner marks inside a shelf that scrolls sideways. */
+const SHADOW = 16;
+
+const styles = StyleSheet.create({
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+});

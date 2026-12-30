@@ -3,7 +3,9 @@ import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useIsFocused } from 'expo-router/react-navigation';
 import type { TokenSubscriptionProduct } from '../modules/recollect-billing';
-import { Back, Button, Panel, Screen, fonts, s, Text } from '../src/ui';
+import { ActionRow, FormScreen, Note, Section, Showcase, ValueRow, WebRow } from '../src/form';
+import { PRIVACY_URL } from '../src/public-links';
+import { fonts, s, Text } from '../src/ui';
 import { useTokenWallet } from '../src/tokens-ui';
 import { useStore } from '../src/store';
 import { verifyTokenPurchase } from '../src/tokens';
@@ -12,102 +14,74 @@ export default function TokensScreen() {
   const { wallet, loading, error, refresh } = useTokenWallet();
   if (!wallet?.enabled)
     return (
-      <Screen title="Generation" leading={<Back />}>
-        <Panel>
-          <Text style={s.body}>
+      <FormScreen title="Generation">
+        <Section>
+          <Note>
             {wallet
               ? 'AI card and deck generation is included. You can keep creating as usual.'
               : error
                 ? 'Connect to check generation options.'
                 : 'Checking generation options…'}
-          </Text>
-          {error && (
-            <Button title="Try again" variant="secondary" loading={loading} onPress={refresh} />
-          )}
-        </Panel>
-      </Screen>
+          </Note>
+          {error && <ActionRow title="Try again" icon="sync" loading={loading} onPress={refresh} />}
+        </Section>
+      </FormScreen>
     );
   return (
-    <Screen
-      title="Your tokens"
-      leading={<Back />}
-      subtitle="For AI suggestions you decide to keep."
+    <FormScreen
+      title="Tokens"
+      right={[
+        { label: 'Refresh balance', icon: 'sync', disabled: loading, onPress: () => refresh() },
+      ]}
     >
-      <Panel>
-        <Text style={{ fontFamily: fonts.poster, fontSize: 104, lineHeight: 106 }}>
-          {wallet?.available ?? '—'}
-        </Text>
-        <Text style={s.sectionTitle}>tokens available</Text>
-        <View style={s.row}>
-          {(['free', 'paid', 'earned'] as const).map((source) => (
-            <View key={source} style={{ flex: 1, gap: 4 }}>
-              <Text style={[s.metric, { fontSize: 32, lineHeight: 36 }]}>
-                {wallet?.[source] ?? '—'}
-              </Text>
-              <Text style={s.caption}>
-                {source === 'free' ? 'Free this month' : source === 'paid' ? 'Purchased' : 'Earned'}
-              </Text>
-            </View>
-          ))}
-        </View>
-        {!!wallet?.reserved && (
-          <Text style={s.caption}>
-            {wallet.reserved} reserved for suggestions you’re reviewing.
+      <Showcase>
+        <View style={{ alignItems: 'center' }}>
+          <Text
+            allowFontScaling={false}
+            style={{ fontFamily: fonts.poster, fontSize: 96, lineHeight: 98 }}
+          >
+            {wallet.available}
           </Text>
-        )}
-        {error && (
-          <Text style={s.caption}>Your balance could not refresh. Connect and try again.</Text>
-        )}
-        <Button
-          title="Refresh balance"
-          icon="sync"
-          variant="secondary"
-          size="compact"
-          loading={loading}
-          onPress={refresh}
-        />
-      </Panel>
-      <Panel>
-        <Text style={s.sectionTitle}>One token per accepted generation</Text>
-        <Text style={s.body}>
-          One token pays for one accepted generation: a set of cards, or an answer you choose to
-          use. Reviewing suggestions is free. So are failed and dismissed generations.
-        </Text>
-        <Text style={s.caption}>
-          Writing your own cards, editing them, and practicing never uses tokens.
-        </Text>
-      </Panel>
-      <Panel>
-        <Text style={s.sectionTitle}>Ten free each month</Text>
-        <Text style={s.body}>
-          Your free plan includes ten tokens each calendar month. Unused free tokens reset at the
-          start of the next month.
-        </Text>
-        {wallet && (
-          <Text style={s.caption}>
-            Next reset:{' '}
-            {new Date(wallet.freeResetsAt).toLocaleDateString(undefined, {
+          <Text style={s.label}>{wallet.available === 1 ? 'token' : 'tokens'}</Text>
+        </View>
+      </Showcase>
+      <Section
+        footer={
+          (wallet.reserved
+            ? wallet.reserved + ' reserved for suggestions you’re reviewing. '
+            : '') +
+          (error ? 'Your balance could not refresh. Connect and try again. ' : '') +
+          'One token pays for one accepted generation: a set of cards, or an answer you choose to use. Reviewing suggestions is free. So are failed and dismissed generations. Writing your own cards, editing them, and practicing never uses tokens.'
+        }
+      >
+        <ValueRow title="Free this month" value={String(wallet.free)} />
+        <ValueRow title="Purchased" value={String(wallet.paid)} />
+        <ValueRow title="Earned" value={String(wallet.earned)} />
+      </Section>
+      <TokenSubscriptionPanel wallet={wallet} onChange={refresh} />
+      <Section
+        title="Free"
+        footer="Your free plan includes ten tokens each calendar month. Unused free tokens reset at the start of the next month."
+      >
+        <ValueRow title="Each month" value="10" />
+        <ValueRow
+          title="Next reset"
+          value={
+            new Date(wallet.freeResetsAt).toLocaleDateString(undefined, {
               month: 'long',
               day: 'numeric',
               timeZone: 'UTC',
-            })}{' '}
-            (UTC).
-          </Text>
-        )}
-      </Panel>
-      <TokenSubscriptionPanel wallet={wallet} onChange={refresh} />
-      <Panel>
-        <Text style={s.sectionTitle}>Earn tokens by sharing</Text>
-        <Text style={s.body}>
-          Earn a token when someone new downloads your Marketplace deck. One reward per person, per
-          deck. Your own downloads and repeat downloads don’t count.
-        </Text>
-        <Text style={s.caption}>
-          Earned tokens stay yours until you use them. Sharing download counts or practice activity
-          is optional and does not affect rewards.
-        </Text>
-      </Panel>
-    </Screen>
+            }) + ' (UTC)'
+          }
+        />
+      </Section>
+      <Section
+        title="Earned"
+        footer="Earn a token when someone new downloads your Marketplace deck. One reward per person, per deck. Your own downloads and repeat downloads don’t count. Earned tokens stay yours until you use them. Sharing download counts or practice activity is optional and does not affect rewards."
+      >
+        <ValueRow title="Each new download" value="1" />
+      </Section>
+    </FormScreen>
   );
 }
 
@@ -216,93 +190,66 @@ function TokenSubscriptionPanel({
       }
     }
   }
+  const active = wallet?.subscription.active;
   return (
-    <Panel>
-      <Text style={s.sectionTitle}>
-        {wallet?.subscription.active ? 'Your subscription' : '100 tokens a month'}
-      </Text>
-      <Text style={s.body}>
-        100 tokens each month with a subscription. Purchased tokens roll over, even if you cancel.
-        The paid allowance replaces the ten-token free allowance.
-      </Text>
-      {wallet?.subscription.active ? (
-        <>
-          <Text style={s.caption}>
-            Your subscription is active. Monthly tokens arrive when Apple confirms each payment.
-          </Text>
-          <Button
-            title="Manage subscription"
-            variant="secondary"
-            size="compact"
-            onPress={() => void Linking.openURL('https://apps.apple.com/account/subscriptions')}
-          />
-        </>
+    <Section
+      title={active ? 'Your subscription' : '100 tokens a month'}
+      footer={
+        '100 tokens each month with a subscription. Purchased tokens roll over, even if you cancel. The paid allowance replaces the ten-token free allowance.' +
+        (active
+          ? ' Your subscription is active. Monthly tokens arrive when Apple confirms each payment.'
+          : product
+            ? ' Auto-renews monthly until canceled. Manage or cancel in your Apple account settings.'
+            : '')
+      }
+    >
+      {active ? (
+        <ActionRow
+          title="Manage subscription"
+          icon="external"
+          onPress={() => void Linking.openURL('https://apps.apple.com/account/subscriptions')}
+        />
       ) : product ? (
         <>
-          <Text style={s.label}>{product.displayPrice} / month · 100 tokens</Text>
-          <Text style={s.caption}>
-            Auto-renews monthly until canceled. Manage or cancel in your Apple account settings.
-          </Text>
+          <ValueRow title="100 tokens" value={product.displayPrice + ' / month'} />
           {!purchasesAllowed && (
-            <Text style={s.caption}>
+            <Note tone="quiet">
               Purchases are disabled on this device. You can still restore previous purchases.
-            </Text>
+            </Note>
           )}
-          <Button
+          <ActionRow
             title={'Subscribe · ' + product.displayPrice + ' / month'}
+            strong
             disabled={!purchasesAllowed}
             loading={busy}
             onPress={() => void run(false)}
           />
         </>
       ) : (
-        <Text style={s.caption}>
+        <Note tone="quiet">
           {enabled
             ? 'This subscription is not available in this version or storefront.'
             : 'Subscriptions aren’t available yet.'}
-        </Text>
+        </Note>
       )}
       {enabled && nativeAvailable && (
         <>
-          <Button
-            title="Restore purchases"
-            variant="ghost"
-            size="compact"
-            loading={busy}
-            onPress={() => void run(true)}
-          />
-          <Button
-            title="Retry App Store"
-            variant="ghost"
-            size="compact"
-            disabled={busy}
-            onPress={() => setStoreRevision((value) => value + 1)}
-          />
+          <ActionRow title="Restore purchases" loading={busy} onPress={() => void run(true)} />
+          {!product && !active && (
+            <ActionRow
+              title="Retry App Store"
+              disabled={busy}
+              onPress={() => setStoreRevision((value) => value + 1)}
+            />
+          )}
         </>
       )}
-      {message && (
-        <Text style={s.caption} accessibilityLiveRegion="polite">
-          {message}
-        </Text>
-      )}
-      <View style={s.row}>
-        <Button
-          title="Privacy"
-          variant="ghost"
-          size="compact"
-          onPress={() => void Linking.openURL('https://recollect-ai.netlify.app/privacy/')}
-        />
-        <Button
-          title="Terms"
-          variant="ghost"
-          size="compact"
-          onPress={() =>
-            void Linking.openURL(
-              'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
-            )
-          }
-        />
-      </View>
-    </Panel>
+      {message && <Note>{message}</Note>}
+      <WebRow title="Privacy" url={PRIVACY_URL} />
+      <WebRow
+        title="Terms"
+        url="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+      />
+    </Section>
   );
 }

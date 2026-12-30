@@ -244,7 +244,7 @@ export default function ReviewCard({
 
   const tilt = drag.interpolate({
     inputRange: [-240, 0, 240],
-    outputRange: ['-3deg', '0deg', '3deg'],
+    outputRange: ['-7deg', '0deg', '7deg'],
     extrapolate: 'clamp',
   });
   return (
@@ -416,20 +416,24 @@ export default function ReviewCard({
                 </Text>
               )}
             </View>
-            <View style={styles.expand}>
-              <IconButton
-                icon="expand"
-                label="Read in full"
-                size={22}
-                disabled={disabled}
-                onPress={() => onRead?.()}
-              />
-            </View>
+            {(prose || headline.used > headline.lines || question.used > question.lines) && (
+              <View style={styles.expand}>
+                <IconButton
+                  icon="expand"
+                  label="Read in full"
+                  size={38}
+                  disabled={disabled}
+                  onPress={() => onRead?.()}
+                />
+              </View>
+            )}
             {!!note && (
               <View style={styles.context}>
                 <Button
+                  fit
                   title="More context"
-                  variant="ghost"
+                  icon="info"
+                  variant="secondary"
                   size="compact"
                   disabled={disabled}
                   onPress={() => onContext?.()}
@@ -506,7 +510,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.sheet,
   },
   expand: { position: 'absolute', top: 18, right: 10 },
-  context: { position: 'absolute', left: gutter - 10, bottom: 6 },
+  context: { position: 'absolute', left: gutter, bottom: 8 },
   cue: {
     position: 'absolute',
     top: 0,

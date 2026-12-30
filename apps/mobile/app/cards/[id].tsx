@@ -1,24 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useStore } from '../../src/store';
 import AnswerGenerator from '../../src/answer-generator';
 import { saveCardDraft } from '../../src/card-draft';
-import { DeckCover } from '../../src/deck-cover';
-import {
-  Back,
-  Button,
-  Empty,
-  Field,
-  Panel,
-  Row,
-  Screen,
-  colors,
-  fonts,
-  reportError,
-  s,
-  Text,
-} from '../../src/ui';
+import { gutter, radius } from '../../src/brand';
+import { coverFor } from '../../src/covers';
+import { Icon } from '../../src/icon';
+import { KeyboardArea } from '../../src/keyboard-area';
+import { Sheet } from '../../src/sheet';
+import { Button, Empty, Field, Screen, Text, colors, fonts, reportError, s } from '../../src/ui';
 
 export default function CardEditor() {
   const { id, deckId } = useLocalSearchParams<{ id: string; deckId?: string }>();
@@ -38,14 +29,12 @@ export default function CardEditor() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [aiGenerated, setAiGenerated] = useState(existing?.aiGenerated ?? false);
-  const scrollRef = useRef<ScrollView>(null);
   const questionRef = useRef<TextInput>(null);
   const saving = useRef(false);
   const focusNext = useRef(false);
   useEffect(() => {
     if (!focusNext.current) return;
     focusNext.current = false;
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
     questionRef.current?.focus();
   }, [draftCardId]);
   const parentId = baseline?.deckId ?? deckId;
@@ -109,7 +98,7 @@ export default function CardEditor() {
         setAiGenerated(false);
         setAnswerPending(false);
         setDetailsOpen(false);
-        setSavedNotice('Card saved to ' + parent!.name + '. Ready for the next one.');
+        setSavedNotice('Saved');
       } else router.dismissTo({ pathname: '/decks/[id]', params: { id: parentId } });
     } catch (error) {
       reportError(error);
@@ -118,179 +107,231 @@ export default function CardEditor() {
       setBusy(false);
     }
   }
-  if (id !== 'new' && !existing)
+  const unavailable = id !== 'new' && !existing;
+  if (unavailable || !parent)
     return (
-      <Screen leading={<Back />}>
+      <Screen>
         <Empty
-          title="This card is unavailable"
-          detail="It may have been removed on another device."
+          title={unavailable ? 'This card is unavailable' : 'Choose a deck first'}
+          detail={unavailable ? 'It may have been removed on another device.' : undefined}
+          art={<Icon name="today" size={56} color={colors.bar} />}
+          action={<Button title="Library" onPress={() => router.dismissTo('/decks')} />}
         />
       </Screen>
     );
-  if (!parent)
-    return (
-      <Screen leading={<Back />}>
-        <Empty
-          title="Choose a deck first"
-          detail="Open a deck from your library to add a card."
-          action={<Button title="Open decks" onPress={() => router.dismissTo('/decks')} />}
-        />
-      </Screen>
-    );
+  function confirmDelete() {
+    if (!existing) return;
+    Alert.alert('Delete this card?', 'The card will be removed from your active library.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () =>
+          void mutate((repo) => repo.remove('card', existing.id, baseline ?? existing))
+            .then(() => router.dismissTo({ pathname: '/decks/[id]', params: { id: parentId! } }))
+            .catch(reportError),
+      },
+    ]);
+  }
+  const { palette } = coverFor(parent);
+  const locked = busy || answerAccepting;
   return (
     <Screen
-      title={existing ? 'Edit card' : 'Add a card'}
-      subtitle={'In ' + parent.name}
-      action={<DeckCover deck={parent} width={44} />}
-      leading={<Back label="Deck" onPress={confirmExit} />}
-      scrollRef={scrollRef}
-      footer={
-        <View style={{ gap: 8 }}>
-          {answerPending && (
-            <Text style={s.caption}>
-              Wait for the answer or use Set aside in the answer draft to save your own.
-            </Text>
-          )}
-          {!existing && (
-            <Button
-              title="Save & add another"
-              disabled={!ready}
-              loading={busy}
-              onPress={() => void save(true)}
-            />
-          )}
-          <Button
-            title={existing ? 'Save changes' : 'Save card'}
-            variant={existing ? 'primary' : 'secondary'}
-            size={!existing ? 'compact' : 'normal'}
-            disabled={!ready || busy}
-            loading={existing && busy}
-            onPress={() => void save()}
-          />
-        </View>
-      }
-    >
-      {savedNotice && (
-        <View
-          accessibilityLiveRegion="polite"
-          style={{ backgroundColor: colors.surface, padding: 14, borderRadius: 12 }}
-        >
-          <Text style={s.label}>{savedNotice}</Text>
-        </View>
-      )}
-      <Field
-        label={baseline?.aiGenerated ? 'Title' : 'Question'}
-        placeholder="What do you want to remember?"
-        value={front}
-        multiline
-        maxLength={20000}
-        inputRef={questionRef}
-        style={{ fontFamily: fonts.bold, fontSize: 22 }}
-        editable={!busy && !answerAccepting}
-        onChangeText={(value) => {
-          setFront(value);
-          setSavedNotice(null);
-        }}
-      />
-      <Field
-        label="Answer"
-        placeholder="Write an answer or generate one below"
-        value={back}
-        multiline
-        maxLength={30000}
-        editable={!busy && !answerAccepting}
-        onChangeText={setBack}
-      />
-      <AnswerGenerator
-        cardId={answerDraftId}
-        deckId={parentId!}
-        question={front}
-        onPendingChange={setAnswerPending}
-        onAcceptingChange={setAnswerAccepting}
-        onRestoreQuestion={setFront}
-        confirmUse={(answer) => {
-          if (back.trim() && back !== answer)
-            return new Promise<boolean>((resolve) =>
-              Alert.alert(
-                'Replace your answer?',
-                'Your current answer will be replaced with this draft. You can edit it before saving.',
-                [
-                  { text: 'Keep mine', style: 'cancel', onPress: () => resolve(false) },
-                  { text: 'Use draft', onPress: () => resolve(true) },
+      fixed
+      cover={palette}
+      title={parent.name}
+      gesture={!hasChanges}
+      left={[{ label: 'Close', icon: 'close', onPress: confirmExit }]}
+      right={[
+        ...(existing
+          ? [
+              {
+                label: 'Card options',
+                icon: 'more' as const,
+                menu: [
+                  {
+                    items: [
+                      {
+                        title: 'Delete card',
+                        icon: 'trash' as const,
+                        destructive: true,
+                        disabled: busy,
+                        onPress: confirmDelete,
+                      },
+                    ],
+                  },
                 ],
-                { cancelable: true, onDismiss: () => resolve(false) },
-              ),
-            );
-          return Promise.resolve(true);
-        }}
-        onUse={(answer) => {
-          setBack(answer);
-          setAiGenerated(true);
-        }}
-      />
-      <Panel>
-        <View style={s.list}>
-          <Row
-            title="More details"
-            detail="Optional hint, explanation and tags"
-            label="Card details"
-            expanded={detailsOpen}
-            onPress={() => setDetailsOpen((open) => !open)}
-          />
-        </View>
-        {detailsOpen && (
+              },
+            ]
+          : []),
+        {
+          label: existing ? 'Save changes' : 'Save card',
+          title: 'Save',
+          prominent: true,
+          disabled: !ready || busy,
+          onPress: () => void save(),
+        },
+      ]}
+    >
+      <KeyboardArea>
+        {() => (
           <>
-            <Field
-              label="Hint"
-              value={hint}
-              maxLength={10000}
-              editable={!busy}
-              onChangeText={setHint}
-            />
-            <Field
-              label="Explanation"
-              value={explanation}
+            <TextInput
+              ref={questionRef}
+              accessibilityLabel={baseline?.aiGenerated ? 'Title' : 'Question'}
+              placeholder="Question"
+              placeholderTextColor={palette.text + '80'}
+              selectionColor={palette.mark}
               multiline
-              maxLength={30000}
-              editable={!busy}
-              onChangeText={setExplanation}
+              autoFocus={!existing}
+              maxLength={20000}
+              value={front}
+              editable={!locked}
+              onChangeText={(value) => {
+                setFront(value);
+                setSavedNotice(null);
+              }}
+              style={[styles.question, { color: palette.text }]}
             />
-            <Field
-              label="Tags"
-              hint="Separate tags with commas."
-              value={tags}
-              editable={!busy}
-              onChangeText={setTags}
-            />
+            <View style={styles.sheet}>
+              {/* White to the bottom of the page, behind the keyboard too. */}
+              <View pointerEvents="none" style={styles.below} />
+              <TextInput
+                accessibilityLabel="Answer"
+                placeholder="Answer"
+                placeholderTextColor={colors.faint}
+                selectionColor={colors.accent}
+                multiline
+                maxLength={30000}
+                value={back}
+                editable={!locked}
+                onChangeText={setBack}
+                style={styles.answer}
+              />
+              {answerPending && (
+                <Text style={s.caption}>
+                  Wait for the answer, or choose Set aside in the draft to save your own.
+                </Text>
+              )}
+              {savedNotice && (
+                <View accessibilityLiveRegion="polite" style={[s.row, { gap: 6 }]}>
+                  <Icon name="check" size={14} color={colors.accent} weight="heavy" />
+                  <Text style={{ fontSize: 15, fontWeight: '600' }}>{savedNotice}</Text>
+                </View>
+              )}
+              <View style={styles.tools}>
+                <AnswerGenerator
+                  cardId={answerDraftId}
+                  deckId={parentId!}
+                  question={front}
+                  onPendingChange={setAnswerPending}
+                  onAcceptingChange={setAnswerAccepting}
+                  onRestoreQuestion={setFront}
+                  confirmUse={(answer) => {
+                    if (back.trim() && back !== answer)
+                      return new Promise<boolean>((resolve) =>
+                        Alert.alert(
+                          'Replace your answer?',
+                          'Your current answer will be replaced with this draft. You can edit it before saving.',
+                          [
+                            { text: 'Keep mine', style: 'cancel', onPress: () => resolve(false) },
+                            { text: 'Use draft', onPress: () => resolve(true) },
+                          ],
+                          { cancelable: true, onDismiss: () => resolve(false) },
+                        ),
+                      );
+                    return Promise.resolve(true);
+                  }}
+                  onUse={(answer) => {
+                    setBack(answer);
+                    setAiGenerated(true);
+                  }}
+                />
+                <Button
+                  fit
+                  title="Details"
+                  label="Hint, explanation and tags"
+                  icon="hint"
+                  variant="secondary"
+                  size="compact"
+                  disabled={busy}
+                  onPress={() => setDetailsOpen(true)}
+                />
+                {!existing && (
+                  <Button
+                    fit
+                    title="Next"
+                    label="Save & add another"
+                    icon="plus"
+                    variant="solid"
+                    size="compact"
+                    disabled={!ready}
+                    loading={busy}
+                    onPress={() => void save(true)}
+                  />
+                )}
+              </View>
+            </View>
           </>
         )}
-      </Panel>
-      {existing && (
-        <Button
-          title="Delete card"
-          variant="danger"
-          size="compact"
-          disabled={busy}
-          onPress={() =>
-            Alert.alert('Delete this card?', 'The card will be removed from your active library.', [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: () =>
-                  void mutate((repo) => repo.remove('card', existing.id, baseline ?? existing))
-                    .then(() =>
-                      router.dismissTo({
-                        pathname: '/decks/[id]',
-                        params: { id: parentId! },
-                      }),
-                    )
-                    .catch(reportError),
-              },
-            ])
-          }
+      </KeyboardArea>
+      <Sheet open={detailsOpen} title="Details" onClose={() => setDetailsOpen(false)}>
+        <Field
+          label="Hint"
+          value={hint}
+          maxLength={10000}
+          editable={!busy}
+          onChangeText={setHint}
         />
-      )}
+        <Field
+          label="Explanation"
+          value={explanation}
+          multiline
+          scrollEnabled={false}
+          maxLength={30000}
+          editable={!busy}
+          onChangeText={setExplanation}
+        />
+        <Field
+          label="Tags, separated by commas"
+          value={tags}
+          editable={!busy}
+          onChangeText={setTags}
+        />
+      </Sheet>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  question: {
+    flex: 0.8,
+    fontFamily: fonts.poster,
+    fontSize: 36,
+    lineHeight: 39,
+    paddingTop: 8,
+    paddingBottom: 12,
+    textAlignVertical: 'top',
+  },
+  sheet: {
+    flex: 1,
+    gap: 8,
+    marginHorizontal: -gutter,
+    paddingHorizontal: gutter,
+    paddingTop: 16,
+    paddingBottom: 12,
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+  },
+  below: {
+    position: 'absolute',
+    top: 60,
+    bottom: -600,
+    left: 0,
+    right: 0,
+    backgroundColor: colors.background,
+  },
+  answer: { flex: 1, fontSize: 21, lineHeight: 28, color: colors.ink, textAlignVertical: 'top' },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+});

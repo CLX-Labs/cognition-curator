@@ -4,7 +4,7 @@ import { artChoices, coverFor, palettes, type CoverPalette, type CoverSource } f
 import { CoverArt } from './deck-cover';
 import { Icon } from './icon';
 import { PopWhen, PressScale } from './motion';
-import { Text, colors, s } from './ui';
+import { Text, colors } from './ui';
 
 /** Color and drawing for a deck without a photo. */
 export function CoverEditor({
@@ -20,9 +20,8 @@ export function CoverEditor({
 }) {
   const current = coverFor(deck);
   return (
-    <>
-      <View style={{ gap: 10 }}>
-        <Text style={s.label}>Color</Text>
+    <View style={{ gap: 18, paddingVertical: 8 }}>
+      <View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {(Object.values(palettes) as CoverPalette[]).map((palette) => {
             const selected = palette.ground === current.palette.ground;
@@ -37,9 +36,9 @@ export function CoverEditor({
                 onPress={() => onColor(palette.ground)}
                 style={[
                   {
-                    width: 48,
-                    height: 48,
-                    borderRadius: 12,
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: palette.ground,
@@ -54,8 +53,7 @@ export function CoverEditor({
           })}
         </View>
       </View>
-      <View style={{ gap: 10 }}>
-        <Text style={s.label}>Drawing</Text>
+      <View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {artChoices.map((choice) => {
             const selected = choice.icon === deck.icon;
@@ -104,6 +102,6 @@ export function CoverEditor({
           })}
         </View>
       </View>
-    </>
+    </View>
   );
 }

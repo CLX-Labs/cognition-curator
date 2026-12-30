@@ -13,26 +13,27 @@ import { ProfileProvider } from '../src/profile';
 import { AccountDeletionRecoveryScreen } from '../src/account-deletion';
 import TokenPurchaseObserver from '../src/token-purchase-observer';
 import LaunchScreen from '../src/launch-screen';
+import { sheetRoutes } from '../src/sheet-routes';
 import { useReducedMotion } from '../src/use-reduced-motion';
-import archivoRegular from '../assets/fonts/Archivo-Regular.ttf';
-import archivoMedium from '../assets/fonts/Archivo-Medium.ttf';
-import archivoBold from '../assets/fonts/Archivo-Bold.ttf';
-import archivoExtraBold from '../assets/fonts/Archivo-ExtraBold.ttf';
 import archivoDisplay from '../assets/fonts/ArchivoDisplay-ExtraBold.ttf';
 import archivoAnswer from '../assets/fonts/ArchivoAnswer-ExtraBold.ttf';
 import archivoPoster from '../assets/fonts/ArchivoPoster-ExtraBold.ttf';
 
 const brandFonts = {
-  [fonts.regular]: archivoRegular,
-  [fonts.medium]: archivoMedium,
-  [fonts.bold]: archivoBold,
-  [fonts.extraBold]: archivoExtraBold,
   [fonts.display]: archivoDisplay,
   [fonts.answer]: archivoAnswer,
   [fonts.poster]: archivoPoster,
 };
 
 export const unstable_settings = { initialRouteName: '(tabs)' };
+
+/** Card swipes must never dismiss a review session. */
+const fullScreen = {
+  headerShown: false,
+  gestureEnabled: false,
+  fullScreenGestureEnabled: false,
+  animation: 'fade',
+} as const;
 
 function AppNavigation() {
   const { ready, session, initializationError, repository, deletionRecovery } = useStore();
@@ -41,7 +42,7 @@ function AppNavigation() {
   if (initializationError)
     return (
       <View style={[s.safe, { padding: 20, justifyContent: 'center', gap: 14 }]}>
-        <Text accessibilityRole="header" style={s.title}>
+        <Text accessibilityRole="header" style={s.sectionTitle}>
           Your library needs attention
         </Text>
         <Text style={s.body}>{initializationError}</Text>
@@ -56,20 +57,16 @@ function AppNavigation() {
     <Stack
       key={session.user.id}
       screenOptions={{
-        headerShown: false,
+        headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="(tabs)" />
-      {/* Card swipes must never dismiss a review session. */}
-      <Stack.Screen
-        name="review"
-        options={{ gestureEnabled: false, fullScreenGestureEnabled: false }}
-      />
-      <Stack.Screen
-        name="review/[id]"
-        options={{ gestureEnabled: false, fullScreenGestureEnabled: false }}
-      />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="review" options={fullScreen} />
+      <Stack.Screen name="review/[id]" options={fullScreen} />
+      {Object.entries(sheetRoutes).map(([name, options]) => (
+        <Stack.Screen key={name} name={name} options={options} />
+      ))}
     </Stack>
   );
 }

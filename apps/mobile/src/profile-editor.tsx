@@ -1,52 +1,35 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import type { Profile, ProfileUpdate } from '@recollect/contracts';
+import Avatar from './avatar';
+import { ActionRow, FieldRow, FormScreen, Note, Section, Showcase } from './form';
 import { useProfile } from './profile';
 import { chooseProfilePhoto } from './profile-photo';
-import Avatar from './avatar';
-import { Button, Field, Text, colors, s } from './ui';
+import { Text, s } from './ui';
 
-export default function ProfileEditor({ email }: { email: string | null }) {
-  const { profile, loading, error, refresh, save } = useProfile();
-  const [editing, setEditing] = useState(false);
+/** Who is signed in, at the top of You. */
+export function ProfileHeader({ email }: { email: string | null }) {
+  const { profile, error, refresh } = useProfile();
   useFocusEffect(
     useCallback(() => {
       void refresh(true);
     }, [refresh]),
   );
   return (
-    <View style={{ gap: 16 }}>
-      {editing ? (
-        <EditProfile
-          key={profile.id}
-          initial={profile}
-          save={save}
-          close={() => setEditing(false)}
-        />
-      ) : (
-        <>
-          <View style={s.row}>
-            <Avatar name={profile.name} photoDataUrl={profile.photoDataUrl} size={64} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={s.sectionTitle}>{profile.name}</Text>
-              <Text selectable style={s.body}>
-                {email ?? 'Signed in with Apple'}
-              </Text>
-            </View>
-          </View>
-          <Button
-            title="Edit profile"
-            variant="secondary"
-            size="compact"
-            onPress={() => setEditing(true)}
-            disabled={loading}
-          />
-          {!!error && <Text style={s.caption}>{error}</Text>}
-        </>
-      )}
+    <View style={{ alignItems: 'center', gap: 4 }}>
+      <Avatar name={profile.name} photoDataUrl={profile.photoDataUrl} size={88} />
+      <Text style={[s.sectionTitle, { marginTop: 8 }]}>{profile.name}</Text>
+      <Text selectable style={s.caption}>
+        {error ?? email ?? 'Signed in with Apple'}
+      </Text>
     </View>
   );
+}
+
+export default function ProfileEditor() {
+  const { profile, save } = useProfile();
+  return <EditProfile key={profile.id} initial={profile} save={save} close={() => router.back()} />;
 }
 
 function EditProfile({
@@ -115,68 +98,57 @@ function EditProfile({
     }
   }
   return (
-    <View style={{ gap: 18 }}>
-      <View style={[s.row, { gap: 18 }]}>
+    <FormScreen
+      title="Edit profile"
+      left={[{ label: 'Cancel', icon: 'close', disabled: busy !== null, onPress: close }]}
+      right={[
+        {
+          label: 'Save profile',
+          title: 'Save',
+          prominent: true,
+          disabled: busy !== null || !dirty || !trimmed,
+          onPress: () => void submit(),
+        },
+      ]}
+    >
+      <Showcase>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Change profile photo"
           disabled={busy !== null}
           onPress={() => void pickPhoto()}
         >
-          <Avatar name={name} photoDataUrl={photo} size={88} />
+          <Avatar name={name} photoDataUrl={photo} size={112} />
         </Pressable>
-        <View style={{ flex: 1, gap: 8 }}>
-          <Button
-            title={photo ? 'Change photo' : 'Choose photo'}
-            variant="secondary"
-            size="compact"
-            onPress={() => void pickPhoto()}
-            loading={busy === 'photo'}
+      </Showcase>
+      <Section footer="Your name and photo are saved to your Recollect account.">
+        <FieldRow
+          label="Your name"
+          value={name}
+          onChangeText={setName}
+          maxLength={100}
+          autoCapitalize="words"
+          editable={busy === null}
+          onSubmitEditing={() => void submit()}
+        />
+        <ActionRow
+          title={photo ? 'Change photo' : 'Choose photo'}
+          icon="image"
+          onPress={() => void pickPhoto()}
+          loading={busy === 'photo'}
+          disabled={busy !== null}
+        />
+        {!!photo && (
+          <ActionRow
+            title="Remove photo"
+            icon="trash"
+            destructive
             disabled={busy !== null}
+            onPress={() => setPhoto(null)}
           />
-          {!!photo && (
-            <Button
-              title="Remove photo"
-              variant="ghost"
-              size="compact"
-              disabled={busy !== null}
-              onPress={() => setPhoto(null)}
-            />
-          )}
-        </View>
-      </View>
-      <Field
-        label="Your name"
-        value={name}
-        onChangeText={setName}
-        placeholder="What should we call you?"
-        maxLength={100}
-        autoCapitalize="words"
-        autoComplete="name"
-        textContentType="name"
-        editable={busy === null}
-        returnKeyType="done"
-        onSubmitEditing={() => void submit()}
-      />
-      <Text style={s.caption}>Your name and photo are saved to your Recollect account.</Text>
-      {!!error && (
-        <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
-          {error}
-        </Text>
-      )}
-      <View style={s.row}>
-        <View style={{ flex: 1 }}>
-          <Button title="Cancel" variant="secondary" disabled={busy !== null} onPress={close} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button
-            title="Save profile"
-            loading={busy === 'save'}
-            disabled={busy !== null || !dirty || !trimmed}
-            onPress={() => void submit()}
-          />
-        </View>
-      </View>
-    </View>
+        )}
+        {!!error && <Note tone="danger">{error}</Note>}
+      </Section>
+    </FormScreen>
   );
 }

@@ -1,10 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../../src/store';
 import { categorySummary } from '../../src/category-model';
-import { CategoryReviewRows } from '../../src/review-settings-ui';
-import { Back, Button, Field, Panel, Row, Screen, Text, reportError, s } from '../../src/ui';
+import { ActionRow, FieldRow, FormScreen, LinkRow, Section } from '../../src/form';
+import { reportError } from '../../src/ui';
 import { plural } from '../../src/forecast';
 import { useActionScope } from '../../src/use-action-scope';
 
@@ -48,48 +47,76 @@ export default function Categories() {
       }
     }
   }
+  const paused = data.reviewSettings?.reviewEnabled === false;
   return (
-    <Screen
-      title="Categories"
-      leading={<Back label="Library" />}
-      subtitle="Group your decks and set the pace for each group."
-    >
-      <CategoryReviewRows />
-      <View style={s.list}>
-        <Row
-          icon="sliders"
-          title="Global review rules"
-          detail="The spacing every category follows unless it has its own."
-          onPress={() => router.push('/review-settings')}
-        />
-        <Row
-          icon="library"
+    <FormScreen title="Categories">
+      {!!data.reviewSettings?.categories.length && (
+        <Section>
+          {data.reviewSettings.categories.map((category) => {
+            const summary = categorySummary(data, category.id);
+            const off = paused || !category.reviewEnabled;
+            return (
+              <LinkRow
+                key={category.id}
+                title={category.name}
+                icon="library"
+                value={
+                  off
+                    ? 'Paused'
+                    : summary.due.length
+                      ? summary.due.length + ' due'
+                      : String(summary.decks.length)
+                }
+                label={
+                  'Open ' +
+                  category.name +
+                  ', ' +
+                  plural(summary.decks.length, 'deck') +
+                  (off ? ', paused' : ', ' + summary.due.length + ' due')
+                }
+                onPress={() =>
+                  router.push({ pathname: '/categories/[id]', params: { id: category.id } })
+                }
+              />
+            );
+          })}
+        </Section>
+      )}
+      <Section>
+        <LinkRow
           title="Uncategorized"
-          detail="These decks follow your global review rules."
-          value={plural(uncategorized.decks.length, 'deck')}
-          label="View uncategorized decks"
+          icon="library"
+          value={String(uncategorized.decks.length)}
+          label={'View uncategorized decks, ' + plural(uncategorized.decks.length, 'deck')}
           onPress={() =>
             router.push({ pathname: '/categories/[id]', params: { id: 'uncategorized' } })
           }
         />
-      </View>
-      <Panel>
-        <Text style={s.sectionTitle}>New category</Text>
-        <Field
+        <LinkRow
+          title="Review rules"
+          icon="sliders"
+          value={paused ? 'Paused' : undefined}
+          onPress={() => router.push('/review-settings')}
+        />
+      </Section>
+      <Section title="New category">
+        <FieldRow
           label="Category name"
           placeholder="Jeopardy trivia"
           maxLength={100}
           value={name}
           onChangeText={setName}
           editable={!busy}
+          onSubmitEditing={() => void create()}
         />
-        <Button
+        <ActionRow
           title="Create category"
+          icon="plus"
           disabled={!name.trim() || busy}
           loading={busy}
           onPress={() => void create()}
         />
-      </Panel>
-    </Screen>
+      </Section>
+    </FormScreen>
   );
 }

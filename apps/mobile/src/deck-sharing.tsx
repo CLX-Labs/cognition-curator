@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import type { DeckShare } from '@recollect/contracts';
 import {
@@ -8,37 +7,21 @@ import {
   progressVisible,
   useCommunityResource,
 } from './community-api';
-import { useStore } from './store';
-import { Back, Button, Panel, RadioRow, Row, Text, colors, s } from './ui';
 import { DeckCover } from './deck-cover';
-import { Icon } from './icon';
-import Avatar from './avatar';
+import {
+  ActionRow,
+  LinkRow,
+  PickerRow,
+  Section,
+  Showcase,
+  StatusRows,
+  TextRow,
+  ToggleRow,
+  ValueRow,
+} from './form';
+import { FormCover } from './marketplace-ui';
 import { downloadSharedDeck, publishSyncedDeck } from './shared-deck-sync';
-
-export function CommunityFeedback({
-  loading,
-  error,
-  retry,
-}: {
-  loading: boolean;
-  error: string | null;
-  retry(): void;
-}) {
-  if (error)
-    return (
-      <View style={{ gap: 10 }}>
-        <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
-          {error}
-        </Text>
-        <Button title="Try again" size="compact" variant="secondary" onPress={retry} />
-      </View>
-    );
-  return loading ? (
-    <Text accessibilityLiveRegion="polite" style={s.caption}>
-      Loading your connections…
-    </Text>
-  ) : null;
-}
+import { useStore } from './store';
 
 export function RecallConsent({
   value,
@@ -52,70 +35,48 @@ export function RecallConsent({
   name: string;
 }) {
   return (
-    <View style={{ gap: 8 }}>
-      <View style={s.between}>
-        <Text style={[s.label, { flex: 1 }]}>Share my detailed recall with {name}</Text>
-        <Switch
-          accessibilityLabel={'Share my detailed recall with ' + name}
-          value={value}
-          onValueChange={onChange}
-          disabled={disabled}
-          trackColor={{ false: colors.bar, true: colors.accent }}
-        />
-      </View>
-      <Text style={s.caption}>
-        This shares past and future recall on the shared cards: remembered or unsure, answers, and
-        review timelines. Your other decks stay private. You can turn this off at any time.
-      </Text>
-    </View>
+    <Section footer="This shares past and future recall on the shared cards: remembered or unsure, answers, and review timelines. Your other decks stay private. You can turn this off at any time.">
+      <ToggleRow
+        title={'Share my detailed recall with ' + name}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    </Section>
   );
 }
 
-export function SharedDeckSummary({
-  share,
-  ownerId,
-  onPress,
-}: {
-  share: DeckShare;
-  ownerId: string;
-  onPress(): void;
-}) {
+/** Opens a shared deck. Its value says what is left to do. */
+export function SharedDeckRow({ share, ownerId }: { share: DeckShare; ownerId: string }) {
   const outgoing = share.sender.id === ownerId;
   const person = otherParticipant(share, ownerId);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={'View shared deck ' + share.deck.name}
-      onPress={onPress}
-      style={({ pressed }) => [s.listRow, pressed && s.pressed]}
-    >
-      <DeckCover deck={share.deck} width={48} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={s.rowTitle}>{share.deck.name}</Text>
-        <Text style={s.caption}>
-          {share.cardCount} cards · {outgoing ? 'To ' : 'From '}
-          {person.name}
-        </Text>
-        <Text style={s.caption}>
-          {share.acceptedAt
-            ? 'Accepted · independent copy'
-            : outgoing
-              ? 'Waiting for your friend to accept'
-              : 'Preview and add to your library'}
-        </Text>
-      </View>
-      <Icon name="forward" size={18} color={colors.faint} />
-    </Pressable>
+    <LinkRow
+      title={share.deck.name}
+      detail={(outgoing ? 'To ' : 'From ') + person.name}
+      media={<DeckCover deck={share.deck} width={36} />}
+      value={share.acceptedAt ? undefined : outgoing ? 'Waiting' : 'New'}
+      label={
+        'View shared deck ' +
+        share.deck.name +
+        ', ' +
+        (outgoing ? 'to ' : 'from ') +
+        person.name +
+        ', ' +
+        (share.acceptedAt ? 'accepted' : outgoing ? 'waiting for your friend' : 'new')
+      }
+      onPress={() => router.push({ pathname: '/shares/[id]', params: { id: share.id } })}
+    />
   );
 }
 
+/** Sends a friend a copy of a deck. Content of a form page. */
 export default function DeckSharing({ deckId }: { deckId: string }) {
   const { repository, sync } = useStore();
-  const [open, setOpen] = useState(false);
   const [friendId, setFriendId] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const operation = useRef<{ key: string; id: string } | null>(null);
-  const community = useCommunityResource('share-deck:' + deckId, communityApi.overview, open);
+  const community = useCommunityResource('share-deck:' + deckId, communityApi.overview);
   const friend = community.data?.friends.find((person) => person.id === friendId);
   const shares =
     community.data?.shares.filter(
@@ -141,104 +102,79 @@ export default function DeckSharing({ deckId }: { deckId: string }) {
       operation.current = null;
       setFriendId(null);
       setConsent(false);
-      router.push({ pathname: '/friends/[id]', params: { id: friend.id, shareId: result.id } });
+      router.replace({ pathname: '/shares/[id]', params: { id: result.id } });
     }
   }
   return (
-    <Panel>
-      <Row
-        icon="share"
-        title="Share this deck"
-        detail="Send a friend their own copy."
-        label="Share this deck with friends"
-        expanded={open}
-        onPress={() => setOpen((value) => !value)}
+    <>
+      <StatusRows
+        loading={community.loading}
+        error={community.error}
+        retry={() => void community.refresh()}
       />
-      {open && (
+      {!!community.data && (
         <>
-          <Text style={s.body}>
-            Send a copy to a friend. Their cards and review schedule are independent; later edits do
-            not update either copy.
-          </Text>
-          <CommunityFeedback
-            loading={community.loading}
-            error={community.error}
-            retry={() => void community.refresh()}
-          />
-          {!!community.data && (
+          <Section footer="Your friend gets their own copy. Their cards and review schedule are independent; later edits do not update either copy.">
+            {community.data.friends.length ? (
+              <PickerRow<string | null>
+                title="Share with"
+                options={[
+                  { value: null, title: 'Choose a friend' },
+                  ...community.data.friends.map((person) => ({
+                    value: person.id,
+                    title: person.name,
+                  })),
+                ]}
+                selected={friendId}
+                disabled={community.busy !== null}
+                onSelect={(id) => {
+                  setFriendId(id);
+                  setConsent(false);
+                }}
+              />
+            ) : (
+              <LinkRow
+                title="Invite a friend"
+                icon="people"
+                onPress={() => router.push('/friends')}
+              />
+            )}
+          </Section>
+          {!!friend && (
             <>
-              {!community.data.friends.length && (
-                <Button
-                  title="Invite a friend"
-                  variant="secondary"
-                  size="compact"
-                  onPress={() => router.push('/friends')}
-                />
-              )}
-              {community.data.friends.map((person) => (
-                <RadioRow
-                  key={person.id}
-                  title={person.name}
-                  label={'Share with ' + person.name}
-                  selected={friendId === person.id}
+              <RecallConsent
+                value={consent}
+                onChange={setConsent}
+                name={friend.name}
+                disabled={community.busy !== null}
+              />
+              <Section>
+                <ActionRow
+                  title={'Share with ' + friend.name}
+                  icon="share"
+                  strong
+                  loading={community.busy === 'share'}
                   disabled={community.busy !== null}
-                  media={<Avatar name={person.name} photoDataUrl={person.photoDataUrl} size={36} />}
-                  onPress={() => {
-                    setFriendId(person.id);
-                    setConsent(false);
-                  }}
+                  onPress={() => void submit()}
                 />
-              ))}
-              {!!friend && (
-                <>
-                  <RecallConsent
-                    value={consent}
-                    onChange={setConsent}
-                    name={friend.name}
-                    disabled={community.busy !== null}
-                  />
-                  <Button
-                    title={'Share with ' + friend.name}
-                    size="compact"
-                    loading={community.busy === 'share'}
-                    onPress={() => void submit()}
-                  />
-                </>
-              )}
-              {!!shares.length && <Text style={s.label}>Shared copies</Text>}
-              {shares.map((share) => (
-                <SharedDeckSummary
-                  key={share.id}
-                  share={share}
-                  ownerId={community.ownerId!}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/friends/[id]',
-                      params: {
-                        id: otherParticipant(share, community.ownerId!).id,
-                        shareId: share.id,
-                      },
-                    })
-                  }
-                />
-              ))}
+              </Section>
             </>
+          )}
+          {!!shares.length && (
+            <Section title="Shared copies">
+              {shares.map((share) => (
+                <SharedDeckRow key={share.id} share={share} ownerId={community.ownerId!} />
+              ))}
+            </Section>
           )}
         </>
       )}
-    </Panel>
+    </>
   );
 }
 
-export function SharedDeckPreview({
-  shareId,
-  close,
-  updated,
-}: {
-  shareId: string;
-  close(): void;
-  updated(): Promise<void>;
-}) {
+/** A deck between two friends: what it is, who sees whose recall, and its cards. */
+export function SharedDeckPreview({ shareId, close }: { shareId: string; close(): void }) {
   const { data, repository, sync, refresh } = useStore();
   const detail = useCommunityResource('share:' + shareId, (ownerId) =>
     communityApi.detail(ownerId, shareId),
@@ -259,19 +195,13 @@ export function SharedDeckPreview({
       await refresh();
       return accepted;
     });
-    if (result) {
-      await detail.refresh();
-      await updated();
-    }
+    if (result) await detail.refresh();
   }
   async function toggle(enabled: boolean) {
     const result = await detail.run('permission', (owner) =>
       communityApi.permission(owner, shareId, enabled),
     );
-    if (result) {
-      await detail.refresh();
-      await updated();
-    }
+    if (result) await detail.refresh();
   }
   async function download() {
     if (!repository || !share?.recipientDeckId) return;
@@ -287,163 +217,148 @@ export function SharedDeckPreview({
       await communityApi.revoke(owner, shareId);
       return true;
     });
-    if (result) {
-      close();
-      await updated();
-    }
+    if (result) close();
   }
+  const accepting = !!share && !share.acceptedAt && share.recipient.id === ownerId;
   return (
-    <Panel tint>
-      <Back label="Close" onPress={close} />
-      <CommunityFeedback
+    <>
+      {!!share && (
+        <Showcase>
+          <FormCover deck={share.deck} />
+        </Showcase>
+      )}
+      <StatusRows
         loading={detail.loading}
         error={detail.error}
         retry={() => void detail.refresh()}
       />
       {!!share && !!ownerId && !!person && (
         <>
-          <View style={s.row}>
-            <DeckCover deck={share.deck} width={104} height={140} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={s.sectionTitle}>{share.deck.name}</Text>
-              <Text style={s.caption}>
-                {share.cardCount} cards · Shared by {share.sender.name}
-              </Text>
-            </View>
-          </View>
-          {!!share.deck.description && <Text style={s.body}>{share.deck.description}</Text>}
-          <Text style={s.caption}>
-            Snapshot shared {new Date(share.createdAt).toLocaleDateString()}. Imported cards are
-            independent copies with fresh review schedules. Changes to either library do not
-            propagate.
-          </Text>
-          {!!share.acceptedAt && (
-            <>
-              <Text style={s.label}>
-                Accepted {new Date(share.acceptedAt).toLocaleDateString()}
-              </Text>
-              {!!localCopy && (
-                <Button
-                  title="Open my copy"
-                  variant="secondary"
-                  size="compact"
-                  onPress={() =>
-                    router.push({ pathname: '/decks/[id]', params: { id: share.recipientDeckId! } })
-                  }
-                />
-              )}
-              {share.recipient.id === ownerId && !!share.recipientDeckId && !localCopy && (
-                <>
-                  <Text accessibilityLiveRegion="polite" style={s.body}>
-                    Accepted. Sync to download your copy.
-                  </Text>
-                  <Button
-                    title="Sync to download my copy"
-                    variant="secondary"
-                    size="compact"
-                    disabled={detail.busy !== null}
-                    loading={detail.busy === 'download'}
-                    onPress={() => void download()}
-                  />
-                  <Text style={s.caption}>
-                    If you removed your copy, syncing will keep that deletion. You can ask your
-                    friend for a new share.
-                  </Text>
-                </>
-              )}
-            </>
-          )}
-          <Text style={s.sectionTitle}>Shared cards</Text>
-          {detail.data!.cards.slice(0, visible).map((card, index) => (
-            <View
-              key={card.id}
-              style={{ gap: 6, paddingTop: 12, borderTopWidth: 1, borderColor: colors.line }}
-            >
-              <Text style={s.caption}>
-                {index + 1} / {share.cardCount}
-              </Text>
-              <Text style={s.label}>{card.front}</Text>
-              <Text style={s.body}>{card.back}</Text>
-              {!!card.hint && <Text style={s.caption}>Hint: {card.hint}</Text>}
-            </View>
-          ))}
-          {visible < detail.data!.cards.length && (
-            <Button
-              title="Show more shared cards"
-              size="compact"
-              variant="secondary"
-              onPress={() => setVisible((count) => count + 20)}
-            />
-          )}
-          {!share.acceptedAt && share.recipient.id === ownerId ? (
-            <>
-              <RecallConsent
-                value={consent}
-                onChange={setConsent}
-                name={person.name}
-                disabled={detail.busy !== null}
+          <Section
+            footer={
+              (share.deck.description ? share.deck.description + '\n\n' : '') +
+              'Snapshot shared ' +
+              new Date(share.createdAt).toLocaleDateString() +
+              '. Imported cards are independent copies with fresh review schedules. Changes to either library do not propagate.'
+            }
+          >
+            <ValueRow title="Shared by" value={share.sender.name} />
+            <ValueRow title="Cards" value={String(share.cardCount)} />
+            {!!share.acceptedAt && (
+              <ValueRow title="Accepted" value={new Date(share.acceptedAt).toLocaleDateString()} />
+            )}
+            {!share.acceptedAt && !accepting && <ValueRow title="Accepted" value="Not yet" />}
+            {!!localCopy && (
+              <LinkRow
+                title="Open my copy"
+                icon="library"
+                onPress={() =>
+                  router.push({ pathname: '/decks/[id]', params: { id: share.recipientDeckId! } })
+                }
               />
-              <Button
+            )}
+          </Section>
+          {!!share.acceptedAt &&
+            share.recipient.id === ownerId &&
+            !!share.recipientDeckId &&
+            !localCopy && (
+              <Section footer="If you removed your copy, syncing will keep that deletion. You can ask your friend for a new share.">
+                <ActionRow
+                  title="Sync to download my copy"
+                  icon="sync"
+                  disabled={detail.busy !== null}
+                  loading={detail.busy === 'download'}
+                  onPress={() => void download()}
+                />
+              </Section>
+            )}
+          <RecallConsent
+            value={accepting ? consent : progressVisible(share, ownerId)}
+            onChange={accepting ? setConsent : (value) => void toggle(value)}
+            name={person.name}
+            disabled={detail.busy !== null}
+          />
+          {accepting && (
+            <Section>
+              <ActionRow
                 title="Add to my decks"
+                icon="plus"
+                strong
                 loading={detail.busy === 'accept'}
                 disabled={detail.busy !== null}
                 onPress={() => void accept()}
               />
-            </>
-          ) : (
-            <>
-              <RecallConsent
-                value={progressVisible(share, ownerId)}
-                onChange={(value) => void toggle(value)}
-                name={person.name}
-                disabled={detail.busy !== null}
-              />
-              {!share.acceptedAt && (
-                <Text style={s.caption}>Your friend has not added this deck yet.</Text>
-              )}
-            </>
-          )}
-          {!!share.acceptedAt && progressVisible(share, person.id) && (
-            <Button
-              title={'View ' + person.name + '’s recall'}
-              variant="secondary"
-              size="compact"
-              onPress={() =>
-                router.push({
-                  pathname: '/insights',
-                  params: { shareId, userId: person.id, name: person.name },
-                })
-              }
-            />
-          )}
-          {!!share.acceptedAt && !progressVisible(share, person.id) && (
-            <Text style={s.caption}>
-              {person.name} is keeping their recall private for this deck.
-            </Text>
+            </Section>
           )}
           {!!share.acceptedAt && (
-            <Button
-              title="My recall on these cards"
-              variant="secondary"
-              size="compact"
-              onPress={() =>
-                router.push({ pathname: '/insights', params: { shareId, userId: ownerId } })
+            <Section
+              title="Recall"
+              footer={
+                !progressVisible(share, person.id) &&
+                person.name + ' is keeping their recall private for this deck.'
               }
-            />
+            >
+              <LinkRow
+                title="Mine"
+                icon="progress"
+                label="My recall on these cards"
+                onPress={() =>
+                  router.push({ pathname: '/insights', params: { shareId, userId: ownerId } })
+                }
+              />
+              {progressVisible(share, person.id) && (
+                <LinkRow
+                  title={person.name}
+                  icon="people"
+                  label={'View ' + person.name + '’s recall'}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/insights',
+                      params: { shareId, userId: person.id, name: person.name },
+                    })
+                  }
+                />
+              )}
+            </Section>
           )}
-          <Button
-            title={detail.busy === 'revoke' ? 'Stopping sharing…' : 'Stop sharing this deck'}
-            variant="ghost"
-            size="compact"
-            disabled={detail.busy !== null}
-            onPress={() => void revoke()}
-          />
-          <Text style={s.caption}>
-            Stopping sharing immediately removes recall access for both of you. Imported copies stay
-            in each library.
-          </Text>
+          <Section title="Cards">
+            {detail.data!.cards.slice(0, visible).map((card) => (
+              <TextRow
+                key={card.id}
+                title={card.front}
+                detail={card.back + (card.hint ? '\nHint: ' + card.hint : '')}
+              />
+            ))}
+            {visible < detail.data!.cards.length && (
+              <ActionRow
+                title={detail.data!.cards.length - visible + ' more'}
+                onPress={() => setVisible((count) => count + 20)}
+              />
+            )}
+          </Section>
+          <Section footer="Stopping sharing immediately removes recall access for both of you. Imported copies stay in each library.">
+            <ActionRow
+              title="Stop sharing this deck"
+              destructive
+              loading={detail.busy === 'revoke'}
+              disabled={detail.busy !== null}
+              onPress={() => void revoke()}
+            />
+            {person.id !== ownerId && (
+              <ActionRow
+                title="Report this shared deck or person"
+                destructive
+                onPress={() =>
+                  router.push({
+                    pathname: '/report',
+                    params: { userId: person.id, shareId, name: person.name },
+                  })
+                }
+              />
+            )}
+          </Section>
         </>
       )}
-    </Panel>
+    </>
   );
 }

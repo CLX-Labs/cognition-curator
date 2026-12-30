@@ -1,11 +1,12 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { recallInsightsSchema, type InsightDays, type RecallInsights } from '@recollect/contracts';
 import { useStore } from '../src/store';
 import { api } from '../src/api';
-import { Back, Button, Empty, Panel, Screen, Text, colors, s } from '../src/ui';
+import { Button, Empty, Screen, Text, colors, s } from '../src/ui';
 import {
+  explainInsights,
   InsightCardHistory,
   InsightCards,
   InsightRange,
@@ -22,12 +23,15 @@ export default function InsightsScreen() {
     friendId?: string;
     name?: string;
     days?: string;
+    /** `cards` leaves out the summary the Progress tab already shows. */
+    view?: string;
   }>();
   const { data, session } = useStore();
   const [days, setDays] = useState<InsightDays>(() =>
     params.days === 'all' ? null : params.days === '7' ? 7 : params.days === '90' ? 90 : 30,
   );
   const [selected, setSelected] = useState<string | null>(params.cardId ?? null);
+  const [search, setSearch] = useState('');
   const [remote, setRemote] = useState<{ key: string; value: RecallInsights } | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -85,40 +89,41 @@ export default function InsightsScreen() {
   const deck = data.decks.find((item) => item.id === params.deckId);
   return (
     <Screen
+      large={!card}
       title={
         card
-          ? 'Card history'
+          ? card.deckName
           : shared
             ? params.userId === owner
               ? 'Your recall'
               : `${params.name?.slice(0, 100) || 'Your friend'}’s recall`
-            : deck
-              ? deck.name
-              : 'Your insights'
+            : (deck?.name ?? 'Cards')
       }
-      subtitle={
-        shared
-          ? 'Card-level recall from shared decks, with permission.'
-          : card
-            ? card.deckName
-            : 'What is sticking, and what needs another look.'
+      left={
+        selected && insights && !params.cardId
+          ? [{ label: 'All cards', icon: 'today', onPress: () => setSelected(null) }]
+          : undefined
       }
-      leading={
-        <Back
-          label={selected ? 'All cards' : 'Back'}
-          onPress={selected ? () => setSelected(null) : () => router.back()}
-        />
+      back={!selected || !!params.cardId}
+      right={[{ label: 'About these numbers', icon: 'info', onPress: explainInsights }]}
+      search={selected ? undefined : { placeholder: 'Card, answer or deck', onChange: setSearch }}
+      refresh={shared ? { busy: loading, run: () => setRefresh((value) => value + 1) } : undefined}
+      footer={
+        card && !shared ? (
+          <Button
+            title="Practice this card"
+            icon="play"
+            onPress={() =>
+              router.push({ pathname: '/review', params: { cardId: card.id, practice: 'true' } })
+            }
+          />
+        ) : undefined
       }
     >
-      <InsightRange days={days} onChange={setDays} />
-      {loading && (
-        <Panel>
-          <ActivityIndicator color={colors.ink} />
-          <Text style={s.body}>Loading shared recall…</Text>
-        </Panel>
-      )}
+      {(params.view !== 'cards' || selected) && <InsightRange days={days} onChange={setDays} />}
+      {loading && <ActivityIndicator color={colors.ink} />}
       {error && (
-        <Panel>
+        <View style={{ gap: 10 }}>
           <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
             {error}
           </Text>
@@ -127,51 +132,30 @@ export default function InsightsScreen() {
           </Text>
           <Button
             title="Try again"
+            icon="sync"
             variant="secondary"
             onPress={() => setRefresh((value) => value + 1)}
           />
-        </Panel>
+        </View>
       )}
       {insights &&
         (card ? (
-          <>
-            <InsightCardHistory card={card} />
-            {!shared && (
-              <Button
-                title="Practice this card"
-                onPress={() =>
-                  router.push({
-                    pathname: '/review',
-                    params: { cardId: card.id, practice: 'true' },
-                  })
-                }
-              />
-            )}
-          </>
+          <InsightCardHistory card={card} />
         ) : selected ? (
           <Empty
             title="This card is unavailable"
             detail="It may have changed since sharing, been removed, or no longer be shared."
-            action={<Button title="View all available cards" onPress={() => setSelected(null)} />}
           />
         ) : (
           <>
-            <InsightSummary insights={insights} />
-            <InsightCards insights={insights} onSelect={(item) => setSelected(item.id)} />
+            {params.view !== 'cards' && <InsightSummary insights={insights} />}
+            <InsightCards
+              insights={insights}
+              search={search}
+              onSelect={(item) => setSelected(item.id)}
+            />
           </>
         ))}
-      <Text style={s.caption}>
-        These are self-reported responses, not graded answers. Based on recorded reviews; older
-        imported history may be incomplete. Practice and scheduled reviews are included.
-      </Text>
-      {shared && !loading && !error && (
-        <Button
-          title="Refresh shared insights"
-          variant="secondary"
-          size="compact"
-          onPress={() => setRefresh((value) => value + 1)}
-        />
-      )}
     </Screen>
   );
 }

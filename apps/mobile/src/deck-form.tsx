@@ -1,25 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
 import { router } from 'expo-router';
 import type { Deck } from '@recollect/contracts';
 import { useStore } from './store';
-import { Button, Field, Row, colors, reportError, s, Text } from './ui';
+import { reportError } from './ui';
 import { AUTOMATIC_ICON, coverFor } from './covers';
 import { CoverEditor } from './cover-editor';
-import { DeckCover } from './deck-cover';
 import { chooseDeckPhoto } from './deck-photo';
-import { CategoryChoices } from './review-settings-ui';
+import {
+  ActionRow,
+  FieldRow,
+  FormScreen,
+  Note,
+  PickerRow,
+  ReactNativeRow,
+  Section,
+  Showcase,
+} from './form';
+import { FormCover } from './marketplace-ui';
+import { DeckCategoryPicker } from './review-settings-ui';
 import { categoryForDeck } from '@recollect/contracts';
 
-export default function DeckForm({
-  deck,
-  complete,
-  categoryId,
-}: {
-  deck?: Deck;
-  complete?(): void;
-  categoryId?: string;
-}) {
+/** Name and cover of a new or existing deck, as a sheet. */
+export default function DeckForm({ deck, categoryId }: { deck?: Deck; categoryId?: string }) {
   const { repository, data, mutate } = useStore();
   const [baseline] = useState(deck);
   const [formOwner] = useState(repository?.ownerId);
@@ -34,7 +36,6 @@ export default function DeckForm({
   const [icon, setIcon] = useState(deck?.icon ?? AUTOMATIC_ICON);
   const [imageDataUrl, setImageDataUrl] = useState(deck?.imageDataUrl);
   const [imageError, setImageError] = useState<string | null>(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState<'save' | 'image' | null>(null);
   const inFlight = useRef(false);
   const scope = useRef(0);
@@ -101,7 +102,7 @@ export default function DeckForm({
           : repo.saveDeck(input, baseline);
       });
       if (scope.current !== epoch || owner.current !== expectedOwner) return;
-      if (complete) complete();
+      if (deck) router.back();
       else router.replace({ pathname: '/decks/[id]', params: { id, arrived: 'true' } });
     } catch (error) {
       if (scope.current === epoch && owner.current === expectedOwner) reportError(error);
@@ -113,102 +114,102 @@ export default function DeckForm({
     }
   }
   return (
-    <View style={{ gap: 24 }}>
-      <Field
-        label="Deck name"
-        placeholder="e.g. Spanish verbs or World history"
-        value={name}
-        maxLength={200}
-        editable={busy === null}
-        onChangeText={setName}
-      />
-      <View style={{ flexDirection: 'row', gap: 18 }}>
-        <DeckCover
-          deck={{ ...cover, name: cover.name || 'Your deck', imageDataUrl }}
-          width={148}
-          height={196}
+    <FormScreen
+      title={deck ? 'Edit deck' : 'New deck'}
+      left={[{ label: 'Cancel', icon: 'close', onPress: () => router.back() }]}
+      right={[
+        {
+          label: deck ? 'Save changes' : 'Create deck',
+          title: deck ? 'Save' : 'Create',
+          prominent: true,
+          disabled: !name.trim() || !id || busy !== null,
+          onPress: () => void save(),
+        },
+      ]}
+    >
+      <Showcase>
+        <FormCover deck={{ ...cover, name: cover.name || 'Your deck', imageDataUrl }} />
+      </Showcase>
+      <Section>
+        <FieldRow
+          label="Deck name"
+          value={name}
+          maxLength={200}
+          autoFocus={!deck}
+          editable={busy === null}
+          onChangeText={setName}
         />
-        <View style={{ flex: 1, justifyContent: 'flex-end', gap: 8 }}>
-          <Button
-            title={imageDataUrl ? 'Change image' : 'Choose image'}
-            icon="image"
-            variant="secondary"
-            size="compact"
-            loading={busy === 'image'}
+      </Section>
+      <Section
+        title="Cover"
+        footer={
+          !!deck &&
+          'Shared copies use the cover from the snapshot you send. To change a published cover, choose “Update published copy” in Marketplace.'
+        }
+      >
+        <ReactNativeRow>
+          <CoverEditor
+            deck={cover}
             disabled={busy !== null}
-            onPress={() => void pickImage()}
+            onColor={setColor}
+            onIcon={(value) => {
+              setIcon(value);
+              setImageDataUrl((current) => (current ? null : current));
+            }}
           />
-          {!!imageDataUrl && (
-            <Button
-              title="Use drawing"
-              variant="ghost"
-              size="compact"
+        </ReactNativeRow>
+        <ActionRow
+          title={imageDataUrl ? 'Change image' : 'Choose image'}
+          icon="image"
+          loading={busy === 'image'}
+          disabled={busy !== null}
+          onPress={() => void pickImage()}
+        />
+        {!!imageDataUrl && (
+          <ActionRow
+            title="Use drawing"
+            icon="palette"
+            disabled={busy !== null}
+            onPress={() => {
+              setImageDataUrl(null);
+              setImageError(null);
+            }}
+          />
+        )}
+        {!!imageError && <Note tone="danger">{imageError}</Note>}
+      </Section>
+      {deck ? (
+        <DeckCategoryPicker deckId={deck.id} />
+      ) : (
+        !!data?.reviewSettings?.categories.length && (
+          <Section>
+            <PickerRow<string | null>
+              title="Category"
+              options={[
+                { value: null, title: 'Uncategorized' },
+                ...data.reviewSettings.categories.map((item) => ({
+                  value: item.id,
+                  title: item.name,
+                })),
+              ]}
+              selected={category}
+              onSelect={setCategory}
               disabled={busy !== null}
-              onPress={() => {
-                setImageDataUrl(null);
-                setImageError(null);
-              }}
             />
-          )}
-        </View>
-      </View>
-      {!!imageError && (
-        <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
-          {imageError}
-        </Text>
+          </Section>
+        )
       )}
-      <CoverEditor
-        deck={cover}
-        disabled={busy !== null}
-        onColor={setColor}
-        onIcon={(value) => {
-          setIcon(value);
-          setImageDataUrl((current) => (current ? null : current));
-        }}
-      />
-      {!!deck && (
-        <Text style={s.caption}>
-          Shared copies use the cover from the snapshot you send. To change a published cover,
-          choose “Update published copy.”
-        </Text>
-      )}
-      {!deck && !!data?.reviewSettings?.categories.length && (
-        <View style={{ gap: 8 }}>
-          <Text style={s.label}>Category</Text>
-          <CategoryChoices
-            categories={data.reviewSettings.categories}
-            selected={category}
-            onSelect={setCategory}
-            disabled={busy !== null}
-          />
-        </View>
-      )}
-      <View style={s.list}>
-        <Row
-          title="Description"
-          detail={description.trim() ? undefined : 'Optional'}
-          expanded={detailsOpen}
-          onPress={() => setDetailsOpen((open) => !open)}
-        />
-      </View>
-      {detailsOpen && (
-        <Field
+      <Section title="Description">
+        <FieldRow
           label="Description"
-          hideLabel
-          placeholder="What do you want to learn?"
+          placeholder="Optional"
           multiline
           maxLength={10000}
           value={description}
           editable={busy === null}
           onChangeText={setDescription}
         />
-      )}
-      <Button
-        title={deck ? 'Save changes' : 'Create deck'}
-        disabled={!name.trim() || !id || busy !== null}
-        loading={busy === 'save'}
-        onPress={() => void save()}
-      />
-    </View>
+      </Section>
+    </FormScreen>
   );
 }

@@ -1,10 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../src/store';
 import { cadenceDraft, parseCadence, settingsInput } from '../src/category-model';
-import { CadenceEditor, ReviewToggle } from '../src/review-settings-ui';
-import { Back, Button, Panel, Screen, Text, colors, reportError, s } from '../src/ui';
+import { FormScreen, Section, ToggleRow } from '../src/form';
+import { CadenceEditor } from '../src/review-settings-ui';
+import { reportError } from '../src/ui';
 import { useActionScope } from '../src/use-action-scope';
 
 export default function ReviewSettingsScreen() {
@@ -51,40 +51,28 @@ export default function ReviewSettingsScreen() {
     }
   }
   return (
-    <Screen
+    <FormScreen
       title="Review rules"
-      leading={<Back />}
-      subtitle="How long cards rest before they come back. Any category can have its own spacing."
+      right={[
+        {
+          label: 'Save review rules',
+          title: 'Save',
+          prominent: true,
+          disabled: !parsed || busy,
+          onPress: () => void save(),
+        },
+      ]}
     >
-      <Panel>
-        <ReviewToggle
+      <Section footer="Turn off to pause the due queue across all categories and uncategorized decks. Practice stays available.">
+        <ToggleRow
           title="Scheduled reviews"
+          icon="today"
           value={enabled}
           onChange={setEnabled}
           disabled={busy}
-          detail="Turn off to pause the due queue across all categories and uncategorized decks. Practice stays available."
         />
-      </Panel>
-      <Panel>
-        <Text style={s.sectionTitle}>Default spacing</Text>
-        <CadenceEditor value={draft} onChange={setDraft} disabled={busy} />
-      </Panel>
-      {!parsed && (
-        <Text accessibilityRole="alert" style={[s.body, { color: colors.danger }]}>
-          Check the spacing: use whole days in increasing order.
-        </Text>
-      )}
-      <View style={{ gap: 12 }}>
-        <Button
-          title="Save review rules"
-          onPress={() => void save()}
-          disabled={!parsed || busy}
-          loading={busy}
-        />
-        <Text style={s.caption}>
-          Category overrides keep their own spacing. Global pause always takes priority.
-        </Text>
-      </View>
-    </Screen>
+      </Section>
+      <CadenceEditor value={draft} onChange={setDraft} disabled={busy} valid={!!parsed} />
+    </FormScreen>
   );
 }

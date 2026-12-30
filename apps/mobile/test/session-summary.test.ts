@@ -34,6 +34,7 @@ it('groups decks in the order they were met and counts only this session', () =>
   expect(summary).toMatchObject({ remembered: 2, unsure: 1 });
   expect(summary.returns.map((day) => day.count)).toEqual([2, 1]);
   expect(summary.returns[0]!.label).toBe('Tomorrow');
+  expect(summary.returns.map((day) => day.decks.map(({ id }) => id))).toEqual([['b'], ['a']]);
 });
 
 it('folds distant days together and leaves out decks or dates it cannot show', () => {
@@ -44,6 +45,6 @@ it('folds distant days together and leaves out decks or dates it cannot show', (
     now,
   );
   expect(summary.decks).toEqual([]);
-  expect(summary.returns.map((day) => day.count)).toEqual([1, 1, 3]);
+  expect(summary.returns.map((day) => day.count)).toEqual([1, 1, 1, 2]);
   expect(summary.returns.at(-1)!.label).toBe('Later');
 });

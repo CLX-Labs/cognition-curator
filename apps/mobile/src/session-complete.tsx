@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StatusBar, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { Deck } from '@recollect/contracts';
 import { gutter } from './brand';
 import { closing, coverFor, palettes, type CoverPalette } from './covers';
 import { plural } from './forecast';
@@ -106,7 +107,7 @@ export default function SessionComplete({
         {!!summary.decks.length && (
           <View style={{ alignSelf: 'stretch' }}>
             <LandingShelf
-              color={colors.onInk}
+              color={closing.text}
               largest={roomy ? 132 : 96}
               decks={summary.decks.map(({ deck }) => ({ deck }))}
             />
@@ -114,23 +115,34 @@ export default function SessionComplete({
         )}
         {!!summary.returns.length && (
           <View style={styles.returns}>
-            <Icon name="calendar" size={26} color={colors.onInkMuted} />
-            {summary.returns.map(({ label, count }, index) => (
-              <Rise key={label} index={index + Math.round(arrival / motion.stagger / 2)}>
-                <View
-                  accessible
-                  accessibilityLabel={`${label}, ${plural(count, 'card')} back`}
+            <Text allowFontScaling={false} style={styles.returnText}>
+              Coming back
+            </Text>
+            <View style={styles.returnDays}>
+              {summary.returns.map(({ label, count, decks }, index) => (
+                <Rise
+                  key={label}
+                  index={index + Math.round(arrival / motion.stagger / 2)}
                   style={styles.return}
                 >
-                  <Text allowFontScaling={false} style={styles.returnCount}>
-                    {count}
-                  </Text>
-                  <Text allowFontScaling={false} numberOfLines={1} style={styles.returnDay}>
-                    {label}
-                  </Text>
-                </View>
-              </Rise>
-            ))}
+                  <View
+                    accessible
+                    accessibilityLabel={`${label}, ${plural(count, 'card')} back`}
+                    style={{ alignItems: 'center', gap: 8 }}
+                  >
+                    <ReturningCards count={count} decks={decks} />
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={[styles.returnText, { color: closing.text }]}
+                    >
+                      {label}
+                    </Text>
+                  </View>
+                </Rise>
+              ))}
+            </View>
           </View>
         )}
       </View>
@@ -171,6 +183,46 @@ function Outcome({
       <Text allowFontScaling={false} style={styles.outcomeText}>
         {value}
       </Text>
+    </View>
+  );
+}
+
+/** The cards due on one day: a small stack in their decks' colours, with how many on top. */
+function ReturningCards({ count, decks }: { count: number; decks: Deck[] }) {
+  const covers = decks.length ? decks.map((deck) => coverFor(deck).palette) : [palettes.stone];
+  const layers = Math.min(count, 3);
+  return (
+    <View style={styles.stack}>
+      {Array.from({ length: layers }, (_, index) => {
+        // Drawn from the back, each one leaning a little less than the last.
+        const behind = layers - 1 - index;
+        const palette = covers[behind % covers.length]!;
+        return (
+          <View
+            key={behind}
+            style={[
+              styles.card,
+              {
+                backgroundColor: palette.ground,
+                transform: [{ rotate: behind * (behind % 2 ? 9 : -5) + 'deg' }],
+              },
+            ]}
+          >
+            {!behind && (
+              <Text
+                allowFontScaling={false}
+                style={[
+                  styles.returnCount,
+                  { color: palette.text },
+                  count > 99 && { fontSize: 16 },
+                ]}
+              >
+                {count}
+              </Text>
+            )}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -240,6 +292,8 @@ function Confetti({ colors: scraps, height }: { colors: string[]; height: number
   );
 }
 
+/** Quiet text on the page, which is ink in both appearances. */
+const CLOSING_MUTED = '#A6A6A6';
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: closing.ground },
   center: {
@@ -251,13 +305,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-evenly',
     paddingHorizontal: gutter,
   },
-  figure: { fontFamily: fonts.poster, textAlign: 'center', color: colors.onInk },
+  figure: { fontFamily: fonts.poster, textAlign: 'center', color: closing.text },
   title: {
     fontFamily: fonts.poster,
     fontSize: 40,
     lineHeight: 44,
     textAlign: 'center',
-    color: colors.onInk,
+    color: closing.text,
   },
   outcomes: { flexDirection: 'row', gap: 12 },
   outcome: {
@@ -269,11 +323,28 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: '#2A2A2A',
   },
-  outcomeText: { fontFamily: fonts.answer, fontSize: 24, lineHeight: 28, color: colors.onInk },
-  returns: { flexDirection: 'row', alignItems: 'center', gap: 22 },
-  return: { alignItems: 'center', maxWidth: 110 },
-  returnCount: { fontFamily: fonts.answer, fontSize: 24, lineHeight: 28, color: colors.onInk },
-  returnDay: { fontSize: 14, lineHeight: 18, fontWeight: '600', color: colors.onInkMuted },
+  outcomeText: { fontFamily: fonts.answer, fontSize: 24, lineHeight: 28, color: closing.text },
+  returns: { alignSelf: 'stretch', alignItems: 'center', gap: 12 },
+  returnDays: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  return: { flexShrink: 1, flexBasis: 88 },
+  stack: { width: 38, height: 48 },
+  card: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 9,
+    // The page between the cards, so a stack of one colour still reads as a stack.
+    borderWidth: 1.5,
+    borderColor: closing.ground,
+  },
+  returnCount: { fontFamily: fonts.answer, fontSize: 22, lineHeight: 26 },
+  returnText: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '600',
+    textAlign: 'center',
+    color: CLOSING_MUTED,
+  },
   footer: {
     width: '100%',
     maxWidth: 480,

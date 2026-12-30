@@ -3,15 +3,17 @@ import { dueDayLabel } from './forecast';
 import type { LocalSnapshot } from './repository';
 
 export type SessionResult = { cardId: string; deckId: string; remembered: boolean };
+/** `decks` are the ones coming back that day, soonest card first. */
+export type ReturnDay = { label: string; count: number; decks: Deck[] };
 export type SessionSummary = {
   decks: { deck: Deck; count: number }[];
   remembered: number;
   unsure: number;
   /** When this session's cards come back, soonest first. */
-  returns: { label: string; count: number }[];
+  returns: ReturnDay[];
 };
 
-const RETURN_LINES = 3;
+const RETURN_LINES = 4;
 
 /** What a finished session adds up to, read from the schedules it just saved. */
 export function summarizeSession(
@@ -22,20 +24,29 @@ export function summarizeSession(
   const counts = new Map<string, number>();
   for (const { deckId } of results) counts.set(deckId, (counts.get(deckId) ?? 0) + 1);
   const reviewed = new Set(results.map((result) => result.cardId));
-  const returns = new Map<string, number>();
-  for (const at of data.cards
+  const returns = new Map<string, { count: number; decks: Set<string> }>();
+  for (const { at, deckId } of data.cards
     .filter((card) => reviewed.has(card.id) && !card.deletedAt)
-    .map((card) => Date.parse(card.schedule.dueAt))
-    .filter((at) => at > now)
-    .sort((a, b) => a - b)) {
+    .map((card) => ({ at: Date.parse(card.schedule.dueAt), deckId: card.deckId }))
+    .filter(({ at }) => at > now)
+    .sort((a, b) => a.at - b.at)) {
     const label = dueDayLabel(at, now);
-    returns.set(label, (returns.get(label) ?? 0) + 1);
+    const day = returns.get(label) ?? { count: 0, decks: new Set<string>() };
+    day.count++;
+    day.decks.add(deckId);
+    returns.set(label, day);
   }
-  const days = [...returns].map(([label, count]) => ({ label, count }));
+  const deckOf = (id: string) => data.decks.find((deck) => deck.id === id && !deck.deletedAt);
+  const days = [...returns].map(([label, { count, decks }]) => ({
+    label,
+    count,
+    decks: [...decks].flatMap((id) => deckOf(id) ?? []),
+  }));
+  const later = days.slice(RETURN_LINES - 1);
   const remembered = results.filter((result) => result.remembered).length;
   return {
     decks: [...counts].flatMap(([id, count]) => {
-      const deck = data.decks.find((item) => item.id === id && !item.deletedAt);
+      const deck = deckOf(id);
       return deck ? [{ deck, count }] : [];
     }),
     remembered,
@@ -47,7 +58,8 @@ export function summarizeSession(
             ...days.slice(0, RETURN_LINES - 1),
             {
               label: 'Later',
-              count: days.slice(RETURN_LINES - 1).reduce((total, day) => total + day.count, 0),
+              count: later.reduce((total, day) => total + day.count, 0),
+              decks: [...new Set(later.flatMap((day) => day.decks))],
             },
           ],
   };

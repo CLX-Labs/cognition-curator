@@ -25,8 +25,8 @@ The website is **artful and editorial**, with expressive typography and asymmetr
 
 ### Rules
 
-- **System first.** Use Expo UI (SwiftUI) or a system presentation for any control. Draw with React Native only what the system does not have: covers, the review card and its gesture, posters and the session finish.
-- **One page, one job.** A page that is not a list is `fixed`: one composition sized to the space between the bars, on every supported iPhone. Only lists scroll.
+- **System first.** Use Expo UI (SwiftUI on iOS, Material 3 on Android) or a system presentation for any control. Draw with React Native only what the system does not have: covers, the review card and its gesture, posters and the session finish.
+- **One page, one job.** A page that is not a list is `fixed`: one composition sized to the space between the bars, on every supported phone. Only lists scroll.
 - **Show it.** Prefer a number, ring, cover, symbol or colour to a sentence. A page has at most one line of explanation. VoiceOver labels say in words what the picture shows.
 - **Required wording stays.** Consent, privacy, legal and destructive wording is complete and unchanged in meaning. It lives in section footers, sheets and system alerts, next to the control it describes.
 
@@ -40,7 +40,7 @@ Interface tokens are in `apps/mobile/src/brand.ts`. Chrome is white, ink and one
 
 The app follows the system. **You → Appearance** can hold it on Light or Dark; the choice is kept on the device, not in the account (`appearance.ts`).
 
-- **Tokens carry both values.** Each colour in `brand.ts` is a light and dark pair that iOS resolves where it is drawn. Screens use the token and never ask which appearance is on. Only the status bar, the navigation theme and the launch image are chosen in code.
+- **Tokens carry both values.** Each colour in `brand.ts` is a light and dark pair. Screens read it with `useColors`, or `createStyles` for a style sheet (`theme.ts`), and never ask which appearance is on. On iOS the system resolves the pair where it is drawn. On Android the hook renders the component again, so a review or a draft survives the change. Only the status bar, the navigation theme and the launch image are chosen in code.
 - **The dark page is black.** It uses the system background, so sheets come up in the system's raised gray and match the forms beside them.
 - **Text and fills differ.** `accent` and `danger` are for words, symbols and lines, and turn lighter in the dark. `accentFill` and `dangerFill` sit under white text (`onFill`) and stay deep. A surface filled with `ink` turns light, so its text is `onInk`, never white.
 - **Covers do not change.** What is printed on a deck's colour uses the fixed `ink` and `white` from `covers.ts`. In the dark a hairline (`coverEdge`) keeps deep greens and violets apart from the page, where a shadow cannot.
@@ -48,7 +48,7 @@ The app follows the system. **You → Appearance** can hold it on Light or Dark;
 - **The review answer follows the appearance.** The question keeps the deck's colour, and the answer sheet and its controls are white or black.
 - **The session finish is ink in both.**
 
-The native splash has a dark version in `app.config.ts`, with the same background as `splash` in `brand.ts`. It follows the system, because it is drawn before the app can read a saved choice. Android stays light until its interface is chosen.
+The native splash has a dark version in `app.config.ts`, with the same background as `splash` in `brand.ts`. It follows the system, because it is drawn before the app can read a saved choice.
 
 ### Structure
 
@@ -67,6 +67,21 @@ The native splash has a dark version in `app.config.ts`, with the same backgroun
 Controls are Liquid Glass from iOS 26. From iOS 18.4 the same controls use the bordered styles, and the navigation bar gets a blurred background. SwiftUI islands inside React Native pages ignore safe areas, because React Native has already placed them.
 
 Tests replace these at the module boundary with `test/native-doubles.ts`.
+
+### Android
+
+The same Shelf in Material 3. Screens are shared; a control that differs has an `*.android.tsx` beside the iOS file with the same exports, and types come from the iOS file. Screens do not check the platform.
+
+- **Controls** are Jetpack Compose through `@expo/ui/jetpack-compose`: buttons, segmented buttons, menus, switches, text fields, bottom sheets and dialogs. `ComposeHost` in `compose.android.tsx` seeds Material with the app's blue, and every container has a token, so neither the default purple nor the wallpaper's colours appear.
+- **Bars.** The navigation bar is native, outlined at rest and filled when selected. The top app bar (`header.android.tsx`) is drawn in the page, so it is there from the first frame. It takes the deck's colour on a cover, and search opens inside it.
+- **Forms** are groups of rows with one rounded outline (`form.android.tsx`).
+- **Back.** The system's back leaves search, a sheet or a menu first, then a tab returns to Today. With unsaved edits it asks, as the cross does.
+- **Menus** cannot nest in Material, so a named group opens in place of the others. A long press on a cover opens its menu.
+- **Haptics** are Android's own confirm, reject and click effects.
+- **Icons** are Material Symbols Rounded. `scripts/generate-android-symbols.py` cuts the ones named in `symbols.ts` into a small font for React Native and vector drawables for Compose. Run it after changing an Android name.
+- **Launcher and splash.** The adaptive icon is the app icon scaled to the mask, with a single-colour version for themed icons. The splash uses the round-cornered image, because Android crops it to a circle.
+
+`services.ts` says what the platform offers around the app. Android has no Sign in with Apple, token purchases, original iOS library or widget, so those controls are left out and account deletion points to the iPhone app.
 
 ### Covers
 

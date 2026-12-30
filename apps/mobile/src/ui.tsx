@@ -21,6 +21,7 @@ import { useStore } from './store';
 import { colors, fonts, gutter, radius, TypographyContext } from './brand';
 import type { CoverPalette } from './covers';
 import { Icon, type IconName } from './icon';
+import { PopWhen, PressScale } from './motion';
 import { Text } from './text';
 
 export { colors, fonts } from './brand';
@@ -224,18 +225,17 @@ export function Button({
   const tone = buttonColors[onTint && variant === 'secondary' ? 'inverse' : variant];
   const text = color ?? tone.text;
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         s.button,
         { backgroundColor: tone.background },
         size === 'compact' && s.compactButton,
         variant === 'ghost' && s.ghostButton,
         (disabled || loading) && { opacity: 0.4 },
-        pressed && s.pressed,
       ]}
     >
       {loading ? (
@@ -246,7 +246,7 @@ export function Button({
       <Text style={[s.buttonText, size === 'compact' && s.compactButtonText, { color: text }]}>
         {title}
       </Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -270,21 +270,18 @@ export function IconButton({
   size?: number;
 }) {
   return (
-    <Pressable
+    <PressScale
+      to={0.88}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled, ...(expanded === undefined ? {} : { expanded }) }}
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => [
-        s.iconButton,
-        background !== undefined && { backgroundColor: background },
-        pressed && s.pressed,
-      ]}
+      style={[s.iconButton, background !== undefined && { backgroundColor: background }]}
     >
       <Icon name={icon} size={size} color={color} />
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -374,7 +371,8 @@ export function Choices<Value extends string | number | null>({
         const active = option.value === selected;
         const off = disabled || option.disabled;
         return (
-          <Pressable
+          <PressScale
+            to={0.94}
             key={String(option.value)}
             accessibilityRole={role}
             accessibilityLabel={option.label ?? option.title}
@@ -385,11 +383,10 @@ export function Choices<Value extends string | number | null>({
             }
             disabled={off}
             onPress={() => onSelect(option.value)}
-            style={({ pressed }) => [
+            style={[
               s.choice,
               active && { backgroundColor: colors.ink },
               option.disabled && { opacity: 0.4 },
-              pressed && s.pressed,
             ]}
           >
             <Text
@@ -400,7 +397,7 @@ export function Choices<Value extends string | number | null>({
             >
               {option.title}
             </Text>
-          </Pressable>
+          </PressScale>
         );
       })}
     </View>
@@ -441,7 +438,9 @@ export function RadioRow({
       <View
         style={[s.radioMark, selected && { backgroundColor: colors.ink, borderColor: colors.ink }]}
       >
-        {selected && <Icon name="check" size={14} color={colors.onInk} />}
+        <PopWhen when={selected}>
+          <Icon name="check" size={14} color={colors.onInk} />
+        </PopWhen>
       </View>
     </Pressable>
   );

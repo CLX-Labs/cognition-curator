@@ -37,7 +37,8 @@ function MarketplaceDetailForAccount({ id }: { id: string }) {
     const receipt = await result.run('download', (ownerId) =>
       downloadMarketplaceDeck(repository, ownerId, id, sync, refresh),
     );
-    if (receipt) router.push({ pathname: '/decks/[id]', params: { id: receipt.deckId } });
+    if (receipt)
+      router.push({ pathname: '/decks/[id]', params: { id: receipt.deckId, arrived: 'true' } });
   }
   async function toggleUsage(enabled: boolean) {
     const changed = await result.run('usage', (ownerId) =>

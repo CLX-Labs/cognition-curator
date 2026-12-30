@@ -1,12 +1,18 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Platform, StyleSheet } from 'react-native';
+import { Animated, Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon } from './icon';
 import { Text, colors } from './ui';
 import { useReducedMotion } from './use-reduced-motion';
 
 export type ReviewFeedback = { id: number; remembered: boolean };
 
-export function ReviewFeedbackCue({ feedback }: { feedback: ReviewFeedback | null }) {
+export function ReviewFeedbackCue({
+  feedback,
+  style,
+}: {
+  feedback: ReviewFeedback | null;
+  style?: StyleProp<ViewStyle>;
+}) {
   const reduceMotion = useReducedMotion();
   const opacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -33,6 +39,7 @@ export function ReviewFeedbackCue({ feedback }: { feedback: ReviewFeedback | nul
       style={[
         styles.badge,
         { backgroundColor: feedback.remembered ? colors.ink : colors.surfaceStrong, opacity },
+        style,
       ]}
     >
       <Icon name={feedback.remembered ? 'check' : 'again'} size={16} color={color} />

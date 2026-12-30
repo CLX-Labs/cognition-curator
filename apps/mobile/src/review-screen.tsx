@@ -14,27 +14,20 @@ import {
   categoryForDeck,
   effectiveReviewCadence,
   scheduledReviewEnabled,
+  type Card,
 } from '@recollect/contracts';
 import { useStore } from './store';
 import { activeDeck, dueCards, type LocalSnapshot } from './repository';
-import {
-  Button,
-  IconButton,
-  Row,
-  Screen,
-  SyncNotice,
-  Text,
-  colors,
-  fonts,
-  reportError,
-  s,
-} from './ui';
+import { Button, IconButton, Row, SyncNotice, Text, colors, fonts, reportError, s } from './ui';
 import { gutter } from './brand';
-import { coverFor, palettes, type Cover } from './covers';
-import { CoverArt } from './deck-cover';
+import { coverFor, type Cover } from './covers';
 import { plural } from './forecast';
 import { Icon, type IconName } from './icon';
+import { FillBar } from './motion';
+import SessionComplete from './session-complete';
+import { summarizeSession, type SessionResult } from './session-summary';
 import { Sheet } from './sheet';
+import { useReducedMotion } from './use-reduced-motion';
 import ReviewCard from './review-card';
 import { createReviewHaptics } from './review-haptics';
 import { ReviewFeedbackCue, type ReviewFeedback } from './review-feedback';
@@ -48,6 +41,13 @@ type ReviewParams = {
   id?: string;
 };
 /** `options` is the menu in front of the card; the rest open the reader. */
+type Departing = {
+  card: Card;
+  cover: Cover;
+  photo: string | null | undefined;
+  revealed: boolean;
+  remembered: boolean;
+};
 type ReadingSection = 'card' | 'hint' | 'context' | 'options';
 function inScope(data: LocalSnapshot, deckId: string, params: ReviewParams) {
   return (
@@ -127,6 +127,11 @@ function ReviewSession({ params }: { params: ReviewParams }) {
   const [revealedCard, setRevealedCard] = useState<string | null>(null);
   const [reader, setReader] = useState<{ cardId: string; section: ReadingSection } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState<SessionResult[]>([]);
+  // The rated card on its way out. It is only a picture: the next card is already live.
+  const [departing, setDeparting] = useState<Departing | null>(null);
+  const [stage, setStage] = useState({ width: 350, height: 520 });
+  const reduceMotion = useReducedMotion();
   const [feedback, setFeedback] = useState<ReviewFeedback | null>(null);
   const [haptics] = useState(createReviewHaptics);
   const feedbackSequence = useRef(0);
@@ -217,7 +222,8 @@ function ReviewSession({ params }: { params: ReviewParams }) {
     setQueue((current) => current.filter((id) => id !== cardId));
     setReviewed((count) => count + 1);
   }
-  async function answer(remembered: boolean) {
+  /** Starts saving a response. Returns whether one was accepted. */
+  function answer(remembered: boolean) {
     if (
       !card ||
       card.id !== currentCard.current ||
@@ -227,11 +233,15 @@ function ReviewSession({ params }: { params: ReviewParams }) {
       leaving.current ||
       reading
     )
-      return;
+      return false;
     if (!eligibleCard(latestData.current, card.id, practice, params)) {
       setQueue((current) => current.filter((id) => id !== card.id));
-      return;
+      return false;
     }
+    void save(card, remembered);
+    return true;
+  }
+  async function save(card: Card, remembered: boolean) {
     haptics.cancel();
     saving.current = true;
     savingCard.current = card.id;
@@ -244,6 +254,17 @@ function ReviewSession({ params }: { params: ReviewParams }) {
       if (!active.current) return;
       setFeedback({ id: ++feedbackSequence.current, remembered });
       haptics.answer(remembered);
+      setResults((current) => [...current, { cardId: card.id, deckId: card.deckId, remembered }]);
+      if (!reduceMotion) {
+        const deck = latestData.current.decks.find((item) => item.id === card.deckId);
+        setDeparting({
+          card,
+          cover: coverFor(deck ?? { id: card.deckId, name: '' }),
+          photo: deck?.imageDataUrl,
+          revealed,
+          remembered,
+        });
+      }
       advance(card.id);
     } catch (error) {
       if (active.current) reportError(error);
@@ -302,15 +323,13 @@ function ReviewSession({ params }: { params: ReviewParams }) {
 
   if (!card) {
     const scoped = data.decks.find((deck) => deck.id === params.deckId);
-    const cover = lastCover.current ?? (scoped ? coverFor(scoped) : null);
-    const palette = cover?.palette ?? palettes.green;
+    const summary = summarizeSession(results, data);
     return (
-      <Screen
-        full
-        cover={palette}
-        syncFeedback="errors"
-        title={reviewed ? 'Nicely done.' : 'All caught up.'}
-        eyebrow={practice ? 'Practice complete' : 'Session complete'}
+      <SessionComplete
+        summary={summary}
+        feedback={feedback}
+        practice={practice}
+        from={lastCover.current?.palette ?? (scoped ? coverFor(scoped).palette : null)}
         footer={
           <>
             <Button
@@ -337,7 +356,7 @@ function ReviewSession({ params }: { params: ReviewParams }) {
               <Button
                 title="Practice all cards"
                 variant="ghost"
-                color={palette.text}
+                color={colors.onInk}
                 onPress={() =>
                   router.replace({
                     pathname: '/review',
@@ -350,34 +369,9 @@ function ReviewSession({ params }: { params: ReviewParams }) {
                 }
               />
             )}
-            <ReviewFeedbackCue feedback={feedback} />
           </>
         }
-      >
-        <View>
-          <Text
-            allowFontScaling={false}
-            style={{
-              fontFamily: fonts.poster,
-              fontSize: 168,
-              lineHeight: 172,
-              color: palette.text,
-            }}
-          >
-            {reviewed}
-          </Text>
-          <Text style={{ fontSize: 20, lineHeight: 28, fontWeight: '500', color: palette.text }}>
-            {!reviewed
-              ? 'Your next cards will be here when they are ready.'
-              : (reviewed === 1 ? 'card ' : 'cards ') +
-                (practice ? 'practiced' : 'reviewed') +
-                '. Your next review dates are saved.'}
-          </Text>
-        </View>
-        {cover && (
-          <CoverArt cover={cover} width={280} style={{ alignSelf: 'center', marginTop: 24 }} />
-        )}
-      </Screen>
+      />
     );
   }
 
@@ -447,18 +441,40 @@ function ReviewSession({ params }: { params: ReviewParams }) {
           <SyncNotice feedback="errors" />
         </View>
       </View>
-      <ReviewCard
-        key={card.id}
-        card={card}
-        cover={cover}
-        photo={deck?.imageDataUrl}
-        revealed={revealed}
-        disabled={blocked}
-        onFlip={flip}
-        onAnswer={(remembered) => void answer(remembered)}
-        onRead={() => openReading('card')}
-        onContext={() => openReading('context')}
-      />
+      <View
+        style={styles.stage}
+        onLayout={({ nativeEvent: { layout } }) =>
+          setStage({ width: layout.width, height: layout.height })
+        }
+      >
+        {[
+          // The outgoing card keeps its key, so its own movement carries on uninterrupted.
+          departing && departing.card.id !== card.id && (
+            <ReviewCard
+              key={departing.card.id}
+              {...departing}
+              stage={stage}
+              disabled
+              departing={departing.remembered ? 'remembered' : 'missed'}
+              onDeparted={() => setDeparting((current) => (current === departing ? null : current))}
+            />
+          ),
+          <ReviewCard
+            key={card.id}
+            card={card}
+            cover={cover}
+            photo={deck?.imageDataUrl}
+            stage={stage}
+            arriving={reviewed > 0}
+            revealed={revealed}
+            disabled={blocked}
+            onFlip={flip}
+            onAnswer={answer}
+            onRead={() => openReading('card')}
+            onContext={() => openReading('context')}
+          />,
+        ]}
+      </View>
       <View testID="review-controls">
         {revealed ? (
           <View style={{ flexDirection: 'row' }}>
@@ -468,7 +484,7 @@ function ReviewSession({ params }: { params: ReviewParams }) {
               icon="again"
               disabled={blocked}
               style={controls}
-              onPress={() => void answer(false)}
+              onPress={() => answer(false)}
             />
             <RatingArea
               title="I remember"
@@ -477,7 +493,7 @@ function ReviewSession({ params }: { params: ReviewParams }) {
               solid
               disabled={blocked}
               style={controls}
-              onPress={() => void answer(true)}
+              onPress={() => answer(true)}
             />
           </View>
         ) : (
@@ -563,27 +579,23 @@ function SessionProgress({
       accessibilityLabel="Cards reviewed"
       style={styles.progress}
     >
+      {/* The current card counts as filled, so a new session never looks empty. */}
       {total <= 24 ? (
         Array.from({ length: total }, (_, index) => (
-          <View
-            key={index}
-            style={[
-              styles.segment,
-              { backgroundColor: color, opacity: index <= reviewed ? 1 : 0.32 },
-            ]}
-          />
+          <Segment key={index} amount={index <= reviewed ? 1 : 0} color={color} />
         ))
       ) : (
-        <>
-          <View style={[styles.segment, { flex: reviewed + 1, backgroundColor: color }]} />
-          <View
-            style={[
-              styles.segment,
-              { flex: total - reviewed - 1, backgroundColor: color, opacity: 0.32 },
-            ]}
-          />
-        </>
+        <Segment amount={(reviewed + 1) / total} color={color} />
       )}
+    </View>
+  );
+}
+
+function Segment({ amount, color }: { amount: number; color: string }) {
+  return (
+    <View style={styles.segment}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.32 }]} />
+      <FillBar amount={amount} from={amount} color={color} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
@@ -643,7 +655,8 @@ function RatingArea({
 const styles = StyleSheet.create({
   top: { zIndex: 1 },
   progress: { flexDirection: 'row', gap: 4, paddingHorizontal: gutter, paddingTop: 8 },
-  segment: { flex: 1, height: 4, borderRadius: 2 },
+  segment: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden' },
+  stage: { flex: 1, minHeight: 0, overflow: 'hidden' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -70,6 +70,10 @@ vi.mock('../src/deck-cover', () => ({
   DeckCover: () => null,
   useDeckPhoto: () => ({ photo: null, onError: () => {} }),
 }));
+vi.mock('../src/motion', () => {
+  const plain = ({ children }: { children?: React.ReactNode }) => children;
+  return { ArrivalGroup: plain, Rise: plain, Land: plain };
+});
 vi.mock('../src/icon', () => ({ Icon: () => null }));
 vi.mock('../src/cover-editor', () => ({ CoverEditor: () => null }));
 vi.mock('../src/marketplace-catalog', () => ({ default: () => null }));

@@ -3,7 +3,6 @@ import {
   Animated,
   Image,
   PanResponder,
-  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -14,6 +13,7 @@ import { gutter, radius } from './brand';
 import { standingMotifs, type Cover } from './covers';
 import { CoverArt, useDeckPhoto } from './deck-cover';
 import { Icon, type IconName } from './icon';
+import { nativeDriver } from './motion';
 import { ANSWER_WIDTH, fitPoster } from './poster-type';
 import { Button, IconButton, Text, colors, fonts } from './ui';
 import { isHorizontalReviewDrag, reviewSwipe } from './review-gesture';
@@ -33,6 +33,10 @@ export default function ReviewCard({
   card,
   cover,
   photo: imageDataUrl,
+  stage,
+  arriving = false,
+  departing,
+  onDeparted,
   revealed,
   disabled,
   onFlip,
@@ -43,24 +47,34 @@ export default function ReviewCard({
   card: Card;
   cover: Cover;
   photo?: string | null;
+  /** The space both the current and the outgoing card fill. */
+  stage: { width: number; height: number };
+  /** Follows another card, so it steps forward as that one leaves. */
+  arriving?: boolean;
+  /** This card has been rated and saved. It is a picture on its way out. */
+  departing?: 'remembered' | 'missed';
+  onDeparted?(): void;
   revealed: boolean;
   disabled: boolean;
-  onFlip(): void;
-  onAnswer(remembered: boolean): void;
-  onRead(): void;
-  onContext(): void;
+  onFlip?(): void;
+  /** Returns whether the response was accepted and is being saved. */
+  onAnswer?(remembered: boolean): boolean;
+  onRead?(): void;
+  onContext?(): void;
 }) {
   const reduceMotion = useReducedMotion();
   const { fontScale } = useWindowDimensions();
   const { photo, onError } = useDeckPhoto(imageDataUrl);
-  const [stage, setStage] = useState({ width: 350, height: 520 });
   const drag = useRef(new Animated.Value(0)).current;
   const rise = useRef(new Animated.Value(1)).current;
+  const [stepsForward] = useState(arriving && !reduceMotion);
+  const arrive = useRef(new Animated.Value(stepsForward ? 0 : 1)).current;
+  const flight = useRef<'none' | 'flying' | 'gone'>('none');
   const previousFace = useRef(revealed);
   const dragged = useRef(false);
   const cancelled = useRef(false);
-  const latest = useRef({ disabled, onAnswer, width: stage.width, reduceMotion });
-  latest.current = { disabled, onAnswer, width: stage.width, reduceMotion };
+  const latest = useRef({ disabled, onAnswer, onDeparted, departing, stage, reduceMotion });
+  latest.current = { disabled, onAnswer, onDeparted, departing, stage, reduceMotion };
 
   useEffect(() => {
     const changed = previousFace.current !== revealed;
@@ -73,11 +87,32 @@ export default function ReviewCard({
     const animation = Animated.timing(rise, {
       toValue: 1,
       duration: 240,
-      useNativeDriver: Platform.OS !== 'web',
+      useNativeDriver: nativeDriver,
     });
     animation.start();
     return () => animation.stop();
   }, [revealed, reduceMotion, rise]);
+  useEffect(() => {
+    if (!stepsForward) return;
+    const animation = Animated.timing(arrive, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: nativeDriver,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [arrive, stepsForward]);
+  useEffect(() => {
+    if (!departing) return;
+    if (flight.current === 'gone') latest.current.onDeparted?.();
+    else fly(departing === 'remembered');
+  }, [departing]);
+  useEffect(() => {
+    // The save failed, so the card is still in play: bring it back.
+    if (disabled || departing || flight.current === 'none') return;
+    flight.current = 'none';
+    resetDrag();
+  }, [disabled, departing]);
   useEffect(
     () => () => {
       drag.stopAnimation();
@@ -120,10 +155,15 @@ export default function ReviewCard({
         if (!latest.current.disabled && !cancelled.current) drag.setValue(gesture.dx);
       },
       onPanResponderRelease: (_, gesture) => {
-        const answer = reviewSwipe(gesture, latest.current.width);
-        if (!latest.current.disabled && !cancelled.current && answer)
-          latest.current.onAnswer(answer === 'remembered');
-        resetDrag();
+        const answer = reviewSwipe(gesture, latest.current.stage.width);
+        const accepted =
+          !latest.current.disabled &&
+          !cancelled.current &&
+          !!answer &&
+          !!latest.current.onAnswer?.(answer === 'remembered');
+        // Saving is already under way; the card leaves without waiting for it.
+        if (accepted && !latest.current.reduceMotion) fly(answer === 'remembered');
+        else resetDrag();
       },
       onPanResponderTerminationRequest: () => true,
       onPanResponderTerminate: () => {
@@ -133,6 +173,20 @@ export default function ReviewCard({
     }),
   );
 
+  function fly(remembered: boolean) {
+    if (flight.current !== 'none') return;
+    flight.current = 'flying';
+    const { width } = latest.current.stage;
+    Animated.timing(drag, {
+      toValue: (remembered ? 1 : -1) * width * 1.12,
+      duration: 210,
+      useNativeDriver: nativeDriver,
+    }).start(() => {
+      if (flight.current !== 'flying') return;
+      flight.current = 'gone';
+      if (latest.current.departing) latest.current.onDeparted?.();
+    });
+  }
   function resetDrag() {
     if (latest.current.reduceMotion) drag.setValue(0);
     else
@@ -140,7 +194,7 @@ export default function ReviewCard({
         toValue: 0,
         speed: 24,
         bounciness: 0,
-        useNativeDriver: Platform.OS !== 'web',
+        useNativeDriver: nativeDriver,
       }).start();
   }
 
@@ -190,17 +244,28 @@ export default function ReviewCard({
   });
   return (
     <View
-      onLayout={({ nativeEvent: { layout } }) =>
-        setStage({ width: layout.width, height: layout.height })
-      }
-      style={styles.stage}
+      pointerEvents={departing ? 'none' : 'auto'}
+      accessibilityElementsHidden={!!departing}
+      importantForAccessibility={departing ? 'no-hide-descendants' : 'auto'}
+      style={[StyleSheet.absoluteFill, !!departing && { zIndex: 1 }]}
     >
       <Animated.View
         testID="review-gesture"
         {...responder.panHandlers}
         style={[
           styles.stage,
-          { transform: [{ translateX: drag }, { rotate: reduceMotion ? '0deg' : tilt }] },
+          {
+            // Opaque, so an outgoing card slides off the next one like a sheet of paper.
+            backgroundColor: cover.palette.ground,
+            opacity: arrive.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
+          },
+          {
+            transform: [
+              { translateX: drag },
+              { rotate: reduceMotion ? '0deg' : tilt },
+              { scale: arrive.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1] }) },
+            ],
+          },
         ]}
       >
         <Pressable
@@ -223,15 +288,15 @@ export default function ReviewCard({
           ]}
           onAccessibilityAction={(event) => {
             if (disabled) return;
-            if (event.nativeEvent.actionName === 'remembered') onAnswer(true);
-            if (event.nativeEvent.actionName === 'missed') onAnswer(false);
+            if (event.nativeEvent.actionName === 'remembered') onAnswer?.(true);
+            if (event.nativeEvent.actionName === 'missed') onAnswer?.(false);
           }}
           disabled={disabled}
           onPressIn={() => {
             dragged.current = false;
           }}
           onPress={() => {
-            if (!dragged.current && !disabled) onFlip();
+            if (!dragged.current && !disabled) onFlip?.();
           }}
           style={StyleSheet.absoluteFill}
         />
@@ -350,7 +415,7 @@ export default function ReviewCard({
                 label="Read in full"
                 size={22}
                 disabled={disabled}
-                onPress={onRead}
+                onPress={() => onRead?.()}
               />
             </View>
             {!!note && (
@@ -360,15 +425,19 @@ export default function ReviewCard({
                   variant="ghost"
                   size="compact"
                   disabled={disabled}
-                  onPress={onContext}
+                  onPress={() => onContext?.()}
                 />
               </View>
             )}
           </Animated.View>
         )}
       </Animated.View>
-      <DragCue drag={drag} direction={1} icon="check" title="I remember" />
-      <DragCue drag={drag} direction={-1} icon="again" title="Not sure" />
+      {!departing && (
+        <>
+          <DragCue drag={drag} direction={1} icon="check" title="I remember" />
+          <DragCue drag={drag} direction={-1} icon="again" title="Not sure" />
+        </>
+      )}
     </View>
   );
 }

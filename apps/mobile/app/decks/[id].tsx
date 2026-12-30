@@ -8,6 +8,7 @@ import { coverFor } from '../../src/covers';
 import { CoverArt, useDeckPhoto } from '../../src/deck-cover';
 import { nextDueByDeck, nextReviewText, plural } from '../../src/forecast';
 import { Icon } from '../../src/icon';
+import { Land } from '../../src/motion';
 import DeckSharing from '../../src/deck-sharing';
 import DeckMarketplace from '../../src/deck-marketplace';
 import { DeckCategoryPicker } from '../../src/review-settings-ui';
@@ -28,7 +29,7 @@ import {
 } from '../../src/ui';
 
 export default function DeckDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, arrived } = useLocalSearchParams<{ id: string; arrived?: string }>();
   const { data, mutate } = useStore();
   const [editing, setEditing] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -133,26 +134,29 @@ export default function DeckDetail() {
               {deck.version === 0 ? ', saved on this device' : ''}
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Change deck image"
-            onPress={() => {
-              setSettingsOpen(true);
-              setEditing(true);
-            }}
-            style={({ pressed }) => pressed && s.pressed}
-          >
-            {photo ? (
-              <Image
-                source={{ uri: photo }}
-                accessible={false}
-                onError={onError}
-                style={{ width: 150, height: 100, borderRadius: 6 }}
-              />
-            ) : (
-              <CoverArt cover={cover} width={150} />
-            )}
-          </Pressable>
+          {/* A deck that was just made or downloaded sets its drawing down once. */}
+          <Land play={arrived === 'true'}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change deck image"
+              onPress={() => {
+                setSettingsOpen(true);
+                setEditing(true);
+              }}
+              style={({ pressed }) => pressed && s.pressed}
+            >
+              {photo ? (
+                <Image
+                  source={{ uri: photo }}
+                  accessible={false}
+                  onError={onError}
+                  style={{ width: 150, height: 100, borderRadius: 6 }}
+                />
+              ) : (
+                <CoverArt cover={cover} width={150} />
+              )}
+            </Pressable>
+          </Land>
         </View>
       }
       footer={
@@ -314,7 +318,13 @@ export default function DeckDetail() {
       )}
       {!filtered.length && (
         <Empty
-          title={query ? 'No cards found' : 'Add your first card'}
+          title={
+            query
+              ? 'No cards found'
+              : arrived
+                ? 'On your shelf. Now the first card.'
+                : 'Add your first card'
+          }
           detail={
             query
               ? 'Try a different question, answer or tag.'

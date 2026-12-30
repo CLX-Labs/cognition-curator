@@ -11,6 +11,7 @@ import {
   nextReviewText,
   plural,
 } from '../../src/forecast';
+import { ArrivalGroup, GrowUp, Rise } from '../../src/motion';
 import { useProfile } from '../../src/profile';
 import { ReleaseStamp } from '../../src/release-panel';
 import { dueCards, type LocalSnapshot } from '../../src/repository';
@@ -79,37 +80,40 @@ export default function Today() {
         <FirstDeck coverWidth={coverWidth} />
       ) : (
         <>
-          <Shelf gap={14} snap={coverWidth + 14}>
-            {decks.map(({ deck, cards, due: waiting }) => (
-              <ShelfDeck
-                key={deck.id}
-                deck={deck}
-                width={coverWidth}
-                height={Math.round(coverWidth * 1.28)}
-                status={
-                  waiting
-                    ? { strong: waiting + ' due', text: 'of ' + plural(cards, 'card') }
-                    : {
-                        strong: next.has(deck.id) ? dueDayLabel(next.get(deck.id)!) : undefined,
-                        text: cards ? plural(cards, 'card') : 'No cards yet',
-                      }
-                }
-                label={
-                  waiting
-                    ? `Review ${deck.name}, ${waiting} of ${plural(cards, 'card')} due`
-                    : `Open ${deck.name}, ${plural(cards, 'card')}`
-                }
-                onPress={() =>
-                  waiting
-                    ? router.push({
-                        pathname: '/review',
-                        params: { deckId: deck.id, practice: 'false' },
-                      })
-                    : router.push({ pathname: '/decks/[id]', params: { id: deck.id } })
-                }
-              />
-            ))}
-          </Shelf>
+          <ArrivalGroup>
+            <Shelf gap={14} snap={coverWidth + 14}>
+              {decks.map(({ deck, cards, due: waiting }, index) => (
+                <Rise key={deck.id} index={index}>
+                  <ShelfDeck
+                    deck={deck}
+                    width={coverWidth}
+                    height={Math.round(coverWidth * 1.28)}
+                    status={
+                      waiting
+                        ? { strong: waiting + ' due', text: 'of ' + plural(cards, 'card') }
+                        : {
+                            strong: next.has(deck.id) ? dueDayLabel(next.get(deck.id)!) : undefined,
+                            text: cards ? plural(cards, 'card') : 'No cards yet',
+                          }
+                    }
+                    label={
+                      waiting
+                        ? `Review ${deck.name}, ${waiting} of ${plural(cards, 'card')} due`
+                        : `Open ${deck.name}, ${plural(cards, 'card')}`
+                    }
+                    onPress={() =>
+                      waiting
+                        ? router.push({
+                            pathname: '/review',
+                            params: { deckId: deck.id, practice: 'false' },
+                          })
+                        : router.push({ pathname: '/decks/[id]', params: { id: deck.id } })
+                    }
+                  />
+                </Rise>
+              ))}
+            </Shelf>
+          </ArrivalGroup>
           {!due.length &&
             (data.cards.length ? (
               <Button
@@ -161,15 +165,19 @@ function Forecast({ data, reviewedToday }: { data: LocalSnapshot; reviewedToday:
             }
             style={{ flex: 1, alignItems: 'center' }}
           >
-            <View style={{ height: 40, width: '100%', justifyContent: 'flex-end' }}>
+            <GrowUp
+              height={count ? Math.max(6, (count / highest) * 40) : 2}
+              track={40}
+              index={index}
+            >
               <View
                 style={{
-                  height: count ? Math.max(6, (count / highest) * 40) : 2,
-                  borderRadius: count ? 4 : 1,
+                  flex: 1,
+                  borderRadius: 4,
                   backgroundColor: index ? colors.bar : colors.ink,
                 }}
               />
-            </View>
+            </GrowUp>
             <Text
               maxFontSizeMultiplier={1.3}
               style={{

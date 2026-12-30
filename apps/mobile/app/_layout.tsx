@@ -13,6 +13,7 @@ import { ProfileProvider } from '../src/profile';
 import { AccountDeletionRecoveryScreen } from '../src/account-deletion';
 import TokenPurchaseObserver from '../src/token-purchase-observer';
 import LaunchScreen from '../src/launch-screen';
+import { useReducedMotion } from '../src/use-reduced-motion';
 import archivoRegular from '../assets/fonts/Archivo-Regular.ttf';
 import archivoMedium from '../assets/fonts/Archivo-Medium.ttf';
 import archivoBold from '../assets/fonts/Archivo-Bold.ttf';
@@ -74,6 +75,8 @@ function AppNavigation() {
 }
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(brandFonts);
+  // Read during launch, so the first screen already knows whether to move.
+  useReducedMotion();
   return (
     <SafeAreaProvider>
       <TypographyContext.Provider value={fontsLoaded}>

@@ -102,7 +102,7 @@ export default function DeckForm({
       });
       if (scope.current !== epoch || owner.current !== expectedOwner) return;
       if (complete) complete();
-      else router.replace({ pathname: '/decks/[id]', params: { id } });
+      else router.replace({ pathname: '/decks/[id]', params: { id, arrived: 'true' } });
     } catch (error) {
       if (scope.current === epoch && owner.current === expectedOwner) reportError(error);
     } finally {

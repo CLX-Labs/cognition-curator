@@ -8,6 +8,7 @@ import type {
 } from '@recollect/contracts';
 import { Button, Choices, Empty, Field, Panel, Text, colors, fonts, s } from './ui';
 import { Icon } from './icon';
+import { GrowUp, useCountUp } from './motion';
 
 export function InsightRange({
   days,
@@ -38,8 +39,10 @@ export function trendLabel(trend: RecallTrend) {
 
 export function InsightSummary({ insights }: { insights: RecallInsights }) {
   const summary = insights.summary;
+  const rate = useCountUp(Math.round(summary.recallRate ?? 0));
   const periods = insights.weekly.slice(-8);
   const highest = Math.max(1, ...periods.map((period) => period.reviewCount));
+  const barHeight = (reviews: number) => Math.max(4, (reviews / highest) * 100);
   return (
     <>
       <View style={{ gap: 6 }}>
@@ -49,7 +52,7 @@ export function InsightSummary({ insights }: { insights: RecallInsights }) {
             maxFontSizeMultiplier={1.4}
             style={{ fontFamily: fonts.poster, fontSize: 104, lineHeight: 106 }}
           >
-            {Math.round(summary.recallRate)}%
+            {rate}%
           </Text>
         )}
         <Text style={s.sectionTitle}>{trendLabel(summary.trend)}</Text>
@@ -80,7 +83,7 @@ export function InsightSummary({ insights }: { insights: RecallInsights }) {
         {periods.length > 0 ? (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 7, minHeight: 150 }}>
-              {periods.map((period) => (
+              {periods.map((period, index) => (
                 <View
                   key={period.weekStart}
                   accessible
@@ -90,25 +93,27 @@ export function InsightSummary({ insights }: { insights: RecallInsights }) {
                   <Text maxFontSizeMultiplier={1.3} style={chartLabel}>
                     {period.reviewCount}
                   </Text>
-                  <View
-                    style={{
-                      width: '100%',
-                      maxWidth: 56,
-                      gap: 2,
-                      height: Math.max(4, (period.reviewCount / highest) * 100),
-                      borderRadius: 4,
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {!!period.unsureCount && (
-                      <View style={{ flex: period.unsureCount, backgroundColor: colors.bar }} />
-                    )}
-                    {!!period.rememberedCount && (
-                      <View style={{ flex: period.rememberedCount, backgroundColor: colors.ink }} />
-                    )}
-                    {!period.reviewCount && (
-                      <View style={{ flex: 1, backgroundColor: colors.surfaceStrong }} />
-                    )}
+                  <View style={{ width: '100%', maxWidth: 56 }}>
+                    <GrowUp
+                      key={periods[0]!.weekStart + periods.length}
+                      height={barHeight(period.reviewCount)}
+                      track={barHeight(period.reviewCount)}
+                      index={index}
+                    >
+                      <View style={{ flex: 1, gap: 2 }}>
+                        {!!period.unsureCount && (
+                          <View style={{ flex: period.unsureCount, backgroundColor: colors.bar }} />
+                        )}
+                        {!!period.rememberedCount && (
+                          <View
+                            style={{ flex: period.rememberedCount, backgroundColor: colors.ink }}
+                          />
+                        )}
+                        {!period.reviewCount && (
+                          <View style={{ flex: 1, backgroundColor: colors.surfaceStrong }} />
+                        )}
+                      </View>
+                    </GrowUp>
                   </View>
                   <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={chartLabel}>
                     {weekLabel(period.weekStart)}

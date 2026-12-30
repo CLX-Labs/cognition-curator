@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { artChoices, coverFor, palettes, type CoverPalette, type CoverSource } from './covers';
 import { CoverArt } from './deck-cover';
 import { Icon } from './icon';
+import { PopWhen, PressScale } from './motion';
 import { Text, colors, s } from './ui';
 
 /** Color and drawing for a deck without a photo. */
@@ -26,14 +27,15 @@ export function CoverEditor({
           {(Object.values(palettes) as CoverPalette[]).map((palette) => {
             const selected = palette.ground === current.palette.ground;
             return (
-              <Pressable
+              <PressScale
+                to={0.9}
                 key={palette.ground}
                 accessibilityRole="button"
                 accessibilityState={{ selected, disabled }}
                 accessibilityLabel={palette.label}
                 disabled={disabled}
                 onPress={() => onColor(palette.ground)}
-                style={({ pressed }) => [
+                style={[
                   {
                     width: 48,
                     height: 48,
@@ -42,11 +44,12 @@ export function CoverEditor({
                     justifyContent: 'center',
                     backgroundColor: palette.ground,
                   },
-                  pressed && s.pressed,
                 ]}
               >
-                {selected && <Icon name="check" size={26} color={palette.text} />}
-              </Pressable>
+                <PopWhen when={selected}>
+                  <Icon name="check" size={26} color={palette.text} />
+                </PopWhen>
+              </PressScale>
             );
           })}
         </View>
@@ -57,14 +60,15 @@ export function CoverEditor({
           {artChoices.map((choice) => {
             const selected = choice.icon === deck.icon;
             return (
-              <Pressable
+              <PressScale
+                to={0.9}
                 key={choice.icon}
                 accessibilityRole="button"
                 accessibilityState={{ selected, disabled }}
                 accessibilityLabel={choice.label}
                 disabled={disabled}
                 onPress={() => onIcon(choice.icon)}
-                style={({ pressed }) => [
+                style={[
                   {
                     width: 74,
                     height: 56,
@@ -75,7 +79,6 @@ export function CoverEditor({
                     borderWidth: 4,
                     borderColor: selected ? colors.ink : current.palette.ground,
                   },
-                  pressed && s.pressed,
                 ]}
               >
                 {choice.motif ? (
@@ -96,7 +99,7 @@ export function CoverEditor({
                     Auto
                   </Text>
                 )}
-              </Pressable>
+              </PressScale>
             );
           })}
         </View>

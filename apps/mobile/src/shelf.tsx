@@ -1,9 +1,10 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { Deck } from '@recollect/contracts';
 import { gutter } from './brand';
 import { DeckCover, type CoverDeck } from './deck-cover';
-import { Text, s } from './ui';
+import { PressScale } from './motion';
+import { Text } from './text';
 
 /** Covers in a row that runs off the edge of the page. */
 export function Shelf({
@@ -57,11 +58,12 @@ export function ShelfDeck({
 }) {
   const large = width > 180;
   return (
-    <Pressable
+    <PressScale
+      to={0.96}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [{ width, gap: large ? 10 : 7 }, pressed && s.pressed]}
+      style={{ width, gap: large ? 10 : 7 }}
     >
       <DeckCover deck={deck} width={width} height={height} />
       <Text style={large ? styles.large : styles.small}>
@@ -72,7 +74,7 @@ export function ShelfDeck({
         {status.text}
         {!!note && '\n' + note}
       </Text>
-    </Pressable>
+    </PressScale>
   );
 }
 

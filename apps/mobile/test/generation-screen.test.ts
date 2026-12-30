@@ -59,6 +59,11 @@ vi.mock('../src/deck-cover', () => ({
   DeckCover: (props: object) => React.createElement('deck-cover', props),
   useDeckPhoto: () => ({ photo: null, onError: () => {} }),
 }));
+vi.mock('../src/motion', () => {
+  const plain = ({ children }: { children?: React.ReactNode }) => children;
+  return { PopWhen: plain };
+});
+vi.mock('../src/landing-shelf', () => ({ default: () => null }));
 vi.mock('../src/icon', () => ({ Icon: () => null }));
 vi.mock('../src/cover-editor', () => ({ CoverEditor: () => null }));
 vi.mock('../src/sheet', () => ({ Sheet: () => null }));

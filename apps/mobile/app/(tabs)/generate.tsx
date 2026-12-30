@@ -33,6 +33,8 @@ import { CoverEditor } from '../../src/cover-editor';
 import { DeckCover } from '../../src/deck-cover';
 import { plural } from '../../src/forecast';
 import { Icon } from '../../src/icon';
+import LandingShelf from '../../src/landing-shelf';
+import { PopWhen } from '../../src/motion';
 import { Sheet } from '../../src/sheet';
 import { starterColor } from '../../src/starter-topics';
 import { AIPermissionPanel, useAIConsent } from '../../src/ai-consent-ui';
@@ -59,6 +61,8 @@ export default function GenerateScreen() {
   const [draftId, setDraftId] = useState(() => repository?.newId() ?? '');
   const [draftColor, setDraftColor] = useState<string | null>(null);
   const [draftIcon, setDraftIcon] = useState(AUTOMATIC_ICON);
+  // The posters land once, when cards are added, not each time a finished set reopens.
+  const [justAdded, setJustAdded] = useState(false);
   const [editingCover, setEditingCover] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
@@ -341,6 +345,7 @@ export default function GenerateScreen() {
       if (!live(epoch)) return;
       current.current = complete;
       setState(complete);
+      setJustAdded(true);
       setEditingId(null);
       await refresh();
       void sync({ silent: true });
@@ -821,7 +826,9 @@ export default function GenerateScreen() {
                       borderColor: selected ? colors.ink : colors.faint,
                     }}
                   >
-                    {selected && <Icon name="check" size={18} color={colors.onInk} />}
+                    <PopWhen when={selected}>
+                      <Icon name="check" size={18} color={colors.onInk} />
+                    </PopWhen>
                   </View>
                 </Pressable>
                 {editing ? (
@@ -909,16 +916,21 @@ export default function GenerateScreen() {
       )}
       {state?.accepted && (
         <Panel>
-          <View style={{ alignItems: 'center', gap: 14 }}>
-            <DeckCover
-              deck={
-                destination ?? state.newDeck ?? { id: state.request.deckId, name: destinationName }
-              }
-              width={148}
-              height={196}
-            />
-            <Text style={s.sectionTitle}>{selectionLabel} added</Text>
-          </View>
+          <LandingShelf
+            play={justAdded}
+            decks={[
+              {
+                deck: destination ??
+                  state.newDeck ?? { id: state.request.deckId, name: destinationName },
+              },
+            ]}
+          />
+          <Text style={[s.metric, { marginTop: 8 }]}>{selectionLabel} added</Text>
+          <Text style={[s.body, { marginBottom: 8 }]}>
+            {state.newDeck
+              ? 'Your new deck is on the shelf, ready to review.'
+              : 'They are on the shelf with the rest, ready to review.'}
+          </Text>
           <Button
             title="Open deck"
             disabled={busy}

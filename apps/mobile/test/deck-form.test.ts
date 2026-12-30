@@ -20,6 +20,7 @@ vi.mock('../src/store', () => ({
   useStore: () => ({ repository: rig.repo, mutate: async (work: any) => work(rig.repo) }),
 }));
 vi.mock('../src/deck-photo', () => ({ chooseDeckPhoto: rig.choose }));
+vi.mock('../src/motion', () => ({ Shift: ({ children }: any) => children }));
 vi.mock('../src/deck-cover', () => ({
   DeckCover: (props: object) => React.createElement('deck-art', props),
 }));

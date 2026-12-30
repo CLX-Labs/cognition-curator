@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { colors } from './brand';
 import { Icon, type IconName } from './icon';
+import { Settle } from './motion';
 import ReviewDock from './review-dock';
 import { s, Text } from './ui';
 
@@ -45,7 +46,9 @@ export default function BottomNavigation({ state, navigation }: BottomTabBarProp
               onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
               style={({ pressed }) => [styles.tab, pressed && s.pressed]}
             >
-              <Icon name={tab.icon} size={25} color={active ? colors.ink : colors.muted} />
+              <Settle active={active}>
+                <Icon name={tab.icon} size={25} color={active ? colors.ink : colors.muted} />
+              </Settle>
               <Text
                 maxFontSizeMultiplier={1.4}
                 numberOfLines={1}

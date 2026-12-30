@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { colors } from './brand';
 import { plural, reviewMinutes } from './forecast';
 import { Icon } from './icon';
+import { Rise } from './motion';
 import { dueCards } from './repository';
 import { useStore } from './store';
 import { Button, Text } from './ui';
@@ -15,7 +16,7 @@ export default function ReviewDock() {
   if (!due.length) return null;
   const decks = new Set(due.map((card) => card.deckId)).size;
   return (
-    <View style={styles.dock}>
+    <Rise distance={14} style={styles.dock}>
       <Icon name="today" size={26} color={colors.onInk} />
       <View style={{ flex: 1 }}>
         <Text style={styles.title}>{plural(due.length, 'card')} due</Text>
@@ -29,7 +30,7 @@ export default function ReviewDock() {
         size="compact"
         onPress={() => router.push('/review')}
       />
-    </View>
+    </Rise>
   );
 }
 

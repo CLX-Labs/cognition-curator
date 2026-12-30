@@ -38,6 +38,10 @@ vi.mock('../src/store', () => ({
     },
   }),
 }));
+vi.mock('../src/motion', () => {
+  const plain = ({ children }: { children?: React.ReactNode }) => children;
+  return { Shift: plain };
+});
 vi.mock('../src/deck-cover', () => ({ DeckCover: () => null }));
 vi.mock('../src/ui', () => {
   const host =

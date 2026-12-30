@@ -6,6 +6,7 @@ import { useStore } from './store';
 import { categorySummary, type CadenceDraft } from './category-model';
 import { Button, Field, Panel, Row, Text, colors, reportError, s } from './ui';
 import { nextReviewText, plural } from './forecast';
+import { Shift } from './motion';
 import { useActionScope } from './use-action-scope';
 
 export function ReviewToggle({
@@ -41,17 +42,18 @@ export function ReviewToggle({
           borderRadius: 20,
           padding: 3,
           backgroundColor: value ? colors.accent : colors.bar,
-          alignItems: value ? 'flex-end' : 'flex-start',
         }}
       >
-        <View
-          style={{
-            width: 25,
-            height: 25,
-            borderRadius: 13,
-            backgroundColor: colors.background,
-          }}
-        />
+        <Shift on={value} distance={20}>
+          <View
+            style={{
+              width: 25,
+              height: 25,
+              borderRadius: 13,
+              backgroundColor: colors.background,
+            }}
+          />
+        </Shift>
       </View>
     </Pressable>
   );

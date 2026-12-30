@@ -5,6 +5,7 @@ import { categoryForDeck, scheduledReviewEnabled, type Deck } from '@recollect/c
 import { colors } from '../../src/brand';
 import { dueDayLabel, nextDueByDeck, plural } from '../../src/forecast';
 import { Icon } from '../../src/icon';
+import { ArrivalGroup, Rise } from '../../src/motion';
 import MarketplaceCatalog from '../../src/marketplace-catalog';
 import { activeDeck, dueCards } from '../../src/repository';
 import { CoverGrid, Shelf, ShelfDeck, type DeckStatus } from '../../src/shelf';
@@ -57,7 +58,13 @@ export default function Library() {
         />
       }
     >
-      {side === 'discover' ? <MarketplaceCatalog /> : <Shelves />}
+      {side === 'discover' ? (
+        <MarketplaceCatalog />
+      ) : (
+        <ArrivalGroup>
+          <Shelves />
+        </ArrivalGroup>
+      )}
     </Screen>
   );
 }
@@ -90,7 +97,7 @@ function Shelves() {
     }))
     .filter((shelf) => shelf.decks.length);
 
-  function standing(deck: Deck) {
+  function standing(deck: Deck, index: number) {
     const cards = cardCounts.get(deck.id) ?? 0;
     const waiting = dueCounts.get(deck.id) ?? 0;
     const paused = !activeDeck(deck) || !scheduledReviewEnabled(data.reviewSettings, deck.id);
@@ -101,29 +108,30 @@ function Shelves() {
       : { text: (paused ? 'Paused\n' : at ? dueDayLabel(at) + '\n' : '') + text };
     const note = deck.version === 0 ? 'On this device' : undefined;
     return (
-      <ShelfDeck
-        key={deck.id}
-        deck={deck}
-        width={100}
-        height={140}
-        status={status}
-        note={note}
-        label={[
-          'Open ' + deck.name,
-          text,
-          paused
-            ? 'reviews paused'
-            : waiting
-              ? waiting + ' due'
-              : at
-                ? 'next review ' + dueDayLabel(at)
-                : '',
-          note,
-        ]
-          .filter(Boolean)
-          .join(', ')}
-        onPress={() => router.push({ pathname: '/decks/[id]', params: { id: deck.id } })}
-      />
+      <Rise key={deck.id} index={index}>
+        <ShelfDeck
+          deck={deck}
+          width={100}
+          height={140}
+          status={status}
+          note={note}
+          label={[
+            'Open ' + deck.name,
+            text,
+            paused
+              ? 'reviews paused'
+              : waiting
+                ? waiting + ' due'
+                : at
+                  ? 'next review ' + dueDayLabel(at)
+                  : '',
+            note,
+          ]
+            .filter(Boolean)
+            .join(', ')}
+          onPress={() => router.push({ pathname: '/decks/[id]', params: { id: deck.id } })}
+        />
+      </Rise>
     );
   }
 

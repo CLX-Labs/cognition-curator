@@ -17,6 +17,7 @@ import {
 import { gutter } from './brand';
 import { palettes } from './covers';
 import { DeckCover } from './deck-cover';
+import { Land } from './motion';
 import { ReleaseStamp } from './release-panel';
 import PublicLinks from './public-links';
 import { DeletionReceiptNotice } from './account-deletion';
@@ -40,13 +41,12 @@ function WelcomeShelf() {
         justifyContent: 'center',
         gap: 12,
         marginHorizontal: -gutter,
-        overflow: 'hidden',
       }}
     >
-      {shelf.map(({ name, color, drop }) => (
-        <View key={name} style={{ paddingTop: drop }}>
+      {shelf.map(({ name, color, drop }, index) => (
+        <Land key={name} index={index} style={{ paddingTop: drop }}>
           <DeckCover deck={{ id: name, name, color }} width={cover} />
-        </View>
+        </Land>
       ))}
     </View>
   );

@@ -103,6 +103,15 @@ export const palettes = {
     deep: '#CFCFCB',
   },
 } satisfies Record<string, CoverPalette>;
+/** The page a finished session lands on. Every palette stands out against it. */
+export const closing: CoverPalette = {
+  label: 'Ink',
+  ground: ink,
+  text: white,
+  mark: white,
+  detail: '#8A8A8A',
+  deep: ink,
+};
 type PaletteName = keyof typeof palettes;
 const paletteNames = Object.keys(palettes) as PaletteName[];
 

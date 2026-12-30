@@ -106,6 +106,7 @@ vi.mock('react-native', () => {
       addEventListener: () => ({ remove: vi.fn() }),
     },
     Animated: {
+      createAnimatedComponent: <T>(component: T) => component,
       View: host('animated-view'),
       Value: class {
         setValue() {}
@@ -117,6 +118,7 @@ vi.mock('react-native', () => {
       spring: () => ({ start() {}, stop() {} }),
       timing: rig.timing,
     },
+    Easing: { cubic: {}, out: () => ({}) },
     PanResponder: { create: (handlers: unknown) => ({ panHandlers: handlers }) },
     Alert: { alert: rig.alert },
     Platform: { OS: 'ios' },
@@ -137,6 +139,9 @@ vi.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children, ...props }: { children?: React.ReactNode }) =>
     React.createElement('safe-area', props, children),
 }));
+import { Animated } from 'react-native';
+import LandingShelf from '../src/landing-shelf';
+import ReviewCard from '../src/review-card';
 import ReviewScreen from '../src/review-screen';
 import { Screen } from '../src/ui';
 
@@ -888,14 +893,75 @@ it.each([true, false])(
     if (reduceMotion) {
       expect(rig.timing).not.toHaveBeenCalled();
     } else {
-      expect(rig.timing).toHaveBeenCalledExactlyOnceWith(
+      expect(rig.timing).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ toValue: 0 }),
+        expect.objectContaining({ toValue: 0, delay: 360 }),
       );
     }
     expect(text()).toContain(second.front);
   },
 );
+
+it('has the next card live while the rated one is still flying off', async () => {
+  rig.reduceMotion = false;
+  await mount();
+  await swipe(140);
+  expect(rig.rate).toHaveBeenCalledExactlyOnceWith(first.id, 'good', 0);
+  const [outgoing, current] = renderer!.root.findAllByType(ReviewCard);
+  expect(outgoing!.props).toMatchObject({ card: { id: first.id }, departing: 'remembered' });
+  expect(outgoing!.findAllByType('view')[0]!.props).toMatchObject({
+    pointerEvents: 'none',
+    accessibilityElementsHidden: true,
+  });
+  // No timer has run: the next response is accepted straight away.
+  expect(current!.props).toMatchObject({ card: { id: second.id }, disabled: false });
+  await act(async () => {
+    current!.props.onAnswer(false);
+  });
+  expect(rig.rate).toHaveBeenLastCalledWith(second.id, 'again', 0);
+  expect(text()).toContain('Session complete');
+});
+
+it('brings a card back when its save fails after it started to leave', async () => {
+  rig.reduceMotion = false;
+  const spring = vi.spyOn(Animated, 'spring');
+  rig.rate.mockRejectedValueOnce(new Error('Storage is full'));
+  await mount();
+  await swipe(140);
+  expect(rig.timing).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ duration: 210 }),
+  );
+  expect(spring).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ toValue: 0 }));
+  expect(renderer!.root.findAllByType(ReviewCard)).toHaveLength(1);
+  expect(text()).toContain(first.front);
+});
+
+it('closes a session with its totals, its decks and when the cards return', async () => {
+  rig.mutate.mockImplementation(async (work) => {
+    await work({ rateCard: rig.rate } as unknown as Repository);
+    const id = rig.rate.mock.calls.at(-1)![0];
+    rig.data = {
+      ...rig.data!,
+      cards: rig.data!.cards.map((item) => (item.id === id ? tomorrow(item) : item)),
+    };
+  });
+  await mount();
+  await swipe(140);
+  await swipe(-140);
+  expect(text()).toContain('cards back on the shelf');
+  expect(text()).toContain('1 remembered. 1 will come back sooner.');
+  expect(renderer!.root.findByType(LandingShelf).props.decks).toMatchObject([
+    { deck: { id: deck.id }, caption: '2 cards' },
+  ]);
+  expect(
+    renderer!.root
+      .findAllByType('view')
+      .some((node) => /, 2 cards back$/.test(node.props.accessibilityLabel ?? '')),
+  ).toBe(true);
+  // The way out is ready at once.
+  expect(button('Back to deck').props.disabled).toBeFalsy();
+});
 
 it('cleans up feedback when leaving a session instead of showing it in the next one', async () => {
   await mount();
@@ -1241,12 +1307,8 @@ it('finishes with zero responses when sync makes every queued card not due', asy
   await refreshReview();
   expect(renderer!.root.findByType(Screen).props.title).toBe('All caught up.');
   expect(text()).toContain('Session complete');
-  expect(
-    renderer!.root
-      .findByType(Screen)
-      .findAllByType('text')
-      .some((node) => node.children.join('') === '0'),
-  ).toBe(true);
+  expect(text()).toContain('Your next cards will be here when they are ready.');
+  expect(text()).not.toContain('back on the shelf');
   expect(rig.rate).not.toHaveBeenCalled();
 });
 

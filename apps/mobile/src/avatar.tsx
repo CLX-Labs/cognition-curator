@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Image, View } from 'react-native';
-import { Text, colors } from './ui';
+import { Text } from './ui';
+import { useColors } from './theme';
 
 export default function Avatar({
   name,
@@ -11,6 +12,7 @@ export default function Avatar({
   photoDataUrl: string | null;
   size?: number;
 }) {
+  const colors = useColors();
   const [failed, setFailed] = useState<string | null>(null);
   return (
     <View

@@ -11,7 +11,7 @@ import {
 } from '@recollect/contracts';
 import { useStore } from './store';
 import { activeDeck, dueCards, type LocalSnapshot } from './repository';
-import { Button, IconButton, MenuButton, SyncNotice, Text, colors, fonts, reportError } from './ui';
+import { Button, IconButton, MenuButton, SyncNotice, Text, fonts, reportError } from './ui';
 import { gutter } from './brand';
 import { closing, coverFor, isDeep, type Cover } from './covers';
 import { plural } from './forecast';
@@ -25,6 +25,7 @@ import ReviewCard from './review-card';
 import { createReviewHaptics } from './review-haptics';
 import { ReviewFeedbackCue, type ReviewFeedback } from './review-feedback';
 import { ReviewReadingSheet, type ReviewReadingSection } from './review-reading-sheet';
+import { useColors } from './theme';
 
 type ReviewParams = {
   deckId?: string;
@@ -86,6 +87,7 @@ export default function ReviewScreen() {
 }
 
 function ReviewSession({ params }: { params: ReviewParams }) {
+  const colors = useColors();
   const { data, mutate } = useStore();
   const specific = params.cardId ?? params.id;
   // Widget fallbacks can intentionally open a card that is not due. Keep that
@@ -599,6 +601,7 @@ function RatingArea({
   disabled: boolean;
   onPress(): void;
 }) {
+  const colors = useColors();
   const color = solid ? colors.onInk : colors.ink;
   return (
     <PressScale

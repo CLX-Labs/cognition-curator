@@ -17,7 +17,8 @@ const rig = vi.hoisted(() => ({
   restore: vi.fn(),
   verify: vi.fn(),
 }));
-vi.mock('react-native', () => ({
+vi.mock('react-native', async () => ({
+  ...(await import('./native-doubles')).appearance,
   View: ({ children }: { children: React.ReactNode }) => React.createElement('view', {}, children),
 }));
 vi.mock('expo-linking', () => ({ openURL: vi.fn() }));

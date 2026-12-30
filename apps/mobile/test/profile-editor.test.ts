@@ -23,7 +23,8 @@ vi.mock('../src/avatar', () => ({
   default: (props: unknown) => React.createElement('avatar', props),
 }));
 vi.mock('expo-router', () => ({ router: { back: rig.back }, useFocusEffect: () => {} }));
-vi.mock('react-native', () => ({
+vi.mock('react-native', async () => ({
+  ...(await import('./native-doubles')).appearance,
   View: ({ children, ...props }: { children: React.ReactNode }) =>
     React.createElement('view', props, children),
   Pressable: ({ children, ...props }: { children: React.ReactNode }) =>

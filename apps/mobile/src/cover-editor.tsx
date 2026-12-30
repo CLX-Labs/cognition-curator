@@ -4,7 +4,8 @@ import { artChoices, coverFor, palettes, type CoverPalette, type CoverSource } f
 import { CoverArt } from './deck-cover';
 import { Icon } from './icon';
 import { PopWhen, PressScale } from './motion';
-import { Text, colors } from './ui';
+import { Text } from './ui';
+import { useColors } from './theme';
 
 /** Color and drawing for a deck without a photo. */
 export function CoverEditor({
@@ -18,6 +19,7 @@ export function CoverEditor({
   onColor(color: string): void;
   onIcon(icon: string): void;
 }) {
+  const colors = useColors();
   const current = coverFor(deck);
   return (
     <View style={{ gap: 18, paddingVertical: 8 }}>

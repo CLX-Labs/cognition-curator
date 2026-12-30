@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
-import { Chart, Host } from '@expo/ui/swift-ui';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type {
   InsightDays,
   RecallCardInsights,
@@ -11,9 +10,12 @@ import { palettes, type CoverPalette } from './covers';
 import { plural } from './forecast';
 import { Icon, type IconName } from './icon';
 import { useCountUp } from './motion';
-import { Button, Choices, Empty, Text, colors, fonts, s } from './ui';
+import { RecallRing, WeekBars } from './recall-charts';
+import { Button, Choices, Empty, Text, fonts } from './ui';
+import { useSharedStyles } from './shared-styles';
+import { useColors } from './theme';
+import { Alert } from './alert';
 
-const remembered = colors.accentFill;
 const unsure = palettes.yellow.ground;
 
 export function InsightRange({
@@ -61,6 +63,9 @@ export function InsightSummary({
   /** Take the height of the page instead of the content's own. */
   fill?: boolean;
 }) {
+  const colors = useColors();
+  const s = useSharedStyles();
+  const shares = { remembered: colors.accentFill, unsure, none: colors.surfaceStrong };
   const { summary } = insights;
   const rate = summary.recallRate === null ? null : Math.round(summary.recallRate);
   const shown = useCountUp(rate ?? 0);
@@ -104,21 +109,7 @@ export function InsightSummary({
           fill && { flex: 1.5, height: undefined, minHeight: 104, maxHeight: 280 },
         ]}
       >
-        <Host ignoreSafeArea="all" style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Chart
-            type="pie"
-            showGrid={false}
-            data={
-              rate === null
-                ? [{ x: 'None', y: 1, color: colors.surfaceStrong }]
-                : [
-                    { x: 'Remembered', y: Math.max(rate, 0.01), color: remembered },
-                    { x: 'Not sure', y: Math.max(100 - rate, 0.01), color: unsure },
-                  ]
-            }
-            pieStyle={{ innerRadius: 0.76, angularInset: 1.5, cornerRadius: 8, opacity: 1 }}
-          />
-        </Host>
+        <RecallRing rate={rate} colors={shares} />
         <Text
           allowFontScaling={false}
           style={[styles.rate, { fontSize: figure, lineHeight: figure + 2 }]}
@@ -168,19 +159,14 @@ export function InsightSummary({
           }
           style={[{ height: 150 }, fill && { flex: 1, height: undefined, minHeight: 84 }]}
         >
-          <Host ignoreSafeArea="all" style={{ flex: 1 }} pointerEvents="none">
-            <Chart
-              type="bar"
-              data={periods.flatMap((period) => {
-                const x = weekLabel(period.weekStart);
-                return [
-                  { x, y: period.rememberedCount, color: remembered },
-                  { x, y: period.unsureCount, color: unsure },
-                ];
-              })}
-              barStyle={{ cornerRadius: 4, ...(periods.length < 4 ? { width: 40 } : {}) }}
-            />
-          </Host>
+          <WeekBars
+            weeks={periods.map((period) => ({
+              label: weekLabel(period.weekStart),
+              remembered: period.rememberedCount,
+              unsure: period.unsureCount,
+            }))}
+            colors={shares}
+          />
         </View>
       )}
       {insights.excludedEditedCardCount > 0 && (
@@ -203,6 +189,7 @@ function weekLabel(weekStart: string) {
 
 /** The last few responses, oldest first. */
 function History({ card, size = 10 }: { card: RecallCardInsights; size?: number }) {
+  const colors = useColors();
   return (
     <View style={{ flexDirection: 'row', gap: 4 }}>
       {card.history.slice(-5).map((event) => (
@@ -212,7 +199,7 @@ function History({ card, size = 10 }: { card: RecallCardInsights; size?: number 
             width: size,
             height: size,
             borderRadius: size / 2,
-            backgroundColor: event.remembered ? remembered : unsure,
+            backgroundColor: event.remembered ? colors.accentFill : unsure,
           }}
         />
       ))}
@@ -230,6 +217,8 @@ export function InsightCards({
   search?: string;
   onSelect(card: RecallCardInsights): void;
 }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   const [filter, setFilter] = useState<CardFilter>('all');
   const [limit, setLimit] = useState(30);
   const cards = useMemo(
@@ -297,6 +286,8 @@ export function InsightCards({
 }
 
 export function InsightCardHistory({ card }: { card: RecallCardInsights }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   const events = [...card.history].reverse();
   return (
     <>
@@ -335,7 +326,10 @@ export function InsightCardHistory({ card }: { card: RecallCardInsights }) {
         {events.map((event) => (
           <View key={event.id} accessible style={s.listRow}>
             <View
-              style={[styles.outcome, { backgroundColor: event.remembered ? remembered : unsure }]}
+              style={[
+                styles.outcome,
+                { backgroundColor: event.remembered ? colors.accentFill : unsure },
+              ]}
             >
               <Icon
                 name={event.remembered ? 'check' : 'again'}

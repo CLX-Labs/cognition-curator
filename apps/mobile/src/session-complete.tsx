@@ -10,8 +10,9 @@ import LandingShelf, { landingTime } from './landing-shelf';
 import { Curtain, nativeDriver, Rise, motion, useCountUp } from './motion';
 import { ReviewFeedbackCue, type ReviewFeedback } from './review-feedback';
 import type { SessionSummary } from './session-summary';
-import { SyncNotice, Text, colors, fonts } from './ui';
+import { SyncNotice, Text, fonts } from './ui';
 import { useReducedMotion } from './use-reduced-motion';
+import { useColors } from './theme';
 
 /**
  * How long the way out waits. A second tap meant for the last card lands where
@@ -38,6 +39,7 @@ export default function SessionComplete({
   from: CoverPalette | null;
   footer: React.ReactNode;
 }) {
+  const colors = useColors();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const total = summary.remembered + summary.unsure;

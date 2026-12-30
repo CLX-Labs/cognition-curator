@@ -3,7 +3,8 @@ import type { Card } from '@recollect/contracts';
 import type { CoverPalette } from './covers';
 import { descenderRoom, posterLeading } from './poster-type';
 import { Sheet } from './sheet';
-import { Button, Text, colors, fonts } from './ui';
+import { Button, Text, fonts } from './ui';
+import { useColors } from './theme';
 
 export type ReviewReadingSection = 'card' | 'hint' | 'context';
 
@@ -23,6 +24,7 @@ export function ReviewReadingSheet({
   onClose(): void;
   onManage(): void;
 }) {
+  const colors = useColors();
   const showQuestion = section !== 'card' || revealed;
   const label =
     section === 'hint'

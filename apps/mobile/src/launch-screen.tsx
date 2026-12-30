@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, useColorScheme, View } from 'react-native';
-import { colors } from './brand';
+
 import { Text } from './text';
+import { createStyles, useColors } from './theme';
 
 /** As the native splash in app.config.ts, so launch reads as one screen. */
 const ICON = 160;
 
 /** Shown between the splash and the app. Progress only appears if it takes a while. */
 export default function LaunchScreen({ message }: { message?: string }) {
+  const colors = useColors();
+  const styles = useStyles();
   const dark = useColorScheme() === 'dark';
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -36,7 +39,7 @@ export default function LaunchScreen({ message }: { message?: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   screen: {
     flex: 1,
     alignItems: 'center',
@@ -45,4 +48,4 @@ const styles = StyleSheet.create({
   },
   progress: { position: 'absolute', bottom: '18%', alignItems: 'center', gap: 12 },
   message: { fontSize: 16, lineHeight: 22, fontWeight: '500' },
-});
+}));

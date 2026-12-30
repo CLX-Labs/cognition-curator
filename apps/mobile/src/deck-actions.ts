@@ -1,10 +1,10 @@
-import { Alert } from 'react-native';
 import { router } from 'expo-router';
 import type { Deck } from '@recollect/contracts';
 import type { MenuGroup } from './header';
 import { activeDeck, deckContent, dueCards } from './repository';
 import { useStore } from './store';
 import { reportError } from './ui';
+import { Alert } from './alert';
 
 /** What can be done with a deck, for its page's menu and for a long press on its cover. */
 export function useDeckActions() {

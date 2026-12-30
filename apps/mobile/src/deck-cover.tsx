@@ -9,10 +9,11 @@ import {
 } from 'react-native';
 import { MAX_DECK_IMAGE_LENGTH } from '@recollect/contracts';
 import { motifArt } from './art';
-import { colors, fonts, radius } from './brand';
+import { fonts, radius } from './brand';
 import { coverFor, type Cover, type CoverSource } from './covers';
 import { descenderRoom, fitPoster } from './poster-type';
 import { Text } from './text';
+import { createStyles } from './theme';
 
 export type CoverDeck = CoverSource & { imageDataUrl?: string | null };
 
@@ -33,6 +34,7 @@ export function CoverArt({
   width: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   const height = width * 0.6;
   const layers: { mark: ImageSourcePropType; detail?: ImageSourcePropType } | null =
     cover.motif && motifArt[cover.motif];
@@ -92,6 +94,7 @@ export function useDeckPhoto(imageDataUrl: string | null | undefined) {
 
 /** A hairline that keeps deep covers apart from a dark page. Invisible in light. */
 export function CoverEdge() {
+  const styles = useStyles();
   return <View {...decorative} style={[StyleSheet.absoluteFill, styles.edge]} />;
 }
 
@@ -108,6 +111,7 @@ export function DeckCover({
   width: number;
   height?: number;
 }) {
+  const styles = useStyles();
   const { photo, onError } = useDeckPhoto(deck.imageDataUrl);
   const cover = coverFor(deck);
   const titled = width >= 72;
@@ -169,9 +173,9 @@ export function DeckCover({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   cover: { overflow: 'hidden', borderRadius: radius.cover, flexShrink: 0 },
   edge: { borderWidth: 1, borderRadius: radius.cover, borderColor: colors.coverEdge },
   layer: { position: 'absolute', left: 0, top: 0 },
   emoji: { alignItems: 'center', justifyContent: 'center' },
-});
+}));

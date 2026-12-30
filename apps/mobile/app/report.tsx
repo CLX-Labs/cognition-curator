@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Alert } from 'react-native';
+
 import { router, useLocalSearchParams } from 'expo-router';
 import { contentReportReceiptSchema } from '@recollect/contracts';
 import { api } from '../src/api';
 import { useCommunityResource } from '../src/community-api';
 import { FieldRow, FormScreen, PickerRow, Section, StatusRows } from '../src/form';
 import { marketplaceApi } from '../src/marketplace-api';
+import { Alert } from '../src/alert';
 
 const reasons = [
   { value: 'inappropriate', title: 'Inappropriate content' },

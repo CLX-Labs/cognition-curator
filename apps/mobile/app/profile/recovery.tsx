@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+
 import {
   importResponseSchema,
   type ImportRequest,
@@ -17,6 +17,7 @@ import { ActionRow, FormScreen, Note, Section, ValueRow } from '../../src/form';
 import { planMigration, type MigrationPlan } from '../../src/migration';
 import { useStore } from '../../src/store';
 import { reportError } from '../../src/ui';
+import { Alert } from '../../src/alert';
 
 type ImportWorkflow = {
   legacy: LegacyExport;

@@ -7,9 +7,10 @@ import {
   presentationDragIndicator,
   type PresentationDetent,
 } from '@expo/ui/swift-ui/modifiers';
-import { colors, gutter } from './brand';
+import { gutter } from './brand';
 import { IconButton } from './controls';
 import { Text } from './text';
+import { systemColors as colors } from './theme';
 
 /**
  * A system sheet over the current screen, with React Native content. Pages that

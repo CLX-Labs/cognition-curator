@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   Image,
   Linking,
@@ -23,8 +22,10 @@ import { Land, nativeDriver } from './motion';
 import { PRIVACY_URL, SUPPORT_URL } from './public-links';
 import { releaseStamp } from './release-panel';
 import { useStore } from './store';
-import { Text, colors, fonts, reportError } from './ui';
+import { Text, fonts, reportError } from './ui';
 import { useReducedMotion } from './use-reduced-motion';
+import { createStyles } from './theme';
+import { Alert } from './alert';
 
 type PageArt = (props: { width: number; height: number }) => React.ReactNode;
 /** Three things to know, each in a deck's colour. Signing in works from any of them. */
@@ -35,6 +36,7 @@ const pages: { title: string; palette: CoverPalette; art: PageArt }[] = [
 ];
 
 export default function Login() {
+  const styles = useStyles();
   const { deletionBusy } = useStore();
   const window = useWindowDimensions();
   const [available, setAvailable] = useState<boolean | null>(Platform.OS === 'ios' ? null : false);
@@ -225,6 +227,7 @@ const fan = [
   { name: 'Italian for travel', color: palettes.red.ground, lean: -2, x: 0, y: 0 },
 ];
 function CoverFan({ width, height }: { width: number; height: number }) {
+  const styles = useStyles();
   const cover = Math.min(width * 0.5, (height * 0.82) / 1.32, 240);
   return (
     <View style={{ width: cover, height: cover * 1.45 }}>
@@ -253,6 +256,7 @@ function CoverFan({ width, height }: { width: number; height: number }) {
 
 /** A card that shows the one gesture there is to learn. */
 function SwipeCard({ width, height }: { width: number; height: number }) {
+  const styles = useStyles();
   const reduceMotion = useReducedMotion();
   const swing = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -348,6 +352,7 @@ const returns = [
 ];
 /** The same card, resting longer each time it is remembered. */
 function Returns({ width, height }: { width: number; height: number }) {
+  const styles = useStyles();
   const track = Math.min(height * 0.82, 340);
   return (
     <View
@@ -372,7 +377,7 @@ function Returns({ width, height }: { width: number; height: number }) {
 }
 
 const TITLE_ROOM = 132;
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   top: { alignItems: 'center', gap: 8, paddingTop: 8 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
   page: { justifyContent: 'flex-end', overflow: 'hidden' },
@@ -419,4 +424,4 @@ const styles = StyleSheet.create({
   demoText: { fontFamily: fonts.poster },
   rest: { borderRadius: 14, padding: 10, justifyContent: 'space-between' },
   restText: { fontFamily: fonts.answer, fontSize: 24, lineHeight: 26, color: ink },
-});
+}));

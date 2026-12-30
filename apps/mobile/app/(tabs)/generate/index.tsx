@@ -12,13 +12,17 @@ import { KeyboardArea } from '../../../src/keyboard-area';
 import LandingShelf from '../../../src/landing-shelf';
 import { DeckCover } from '../../../src/deck-cover';
 import { useStore } from '../../../src/store';
-import { Button, Screen, Text, colors, s } from '../../../src/ui';
+import { Button, Screen, Text } from '../../../src/ui';
 import { useGenerationFlow } from '../../../src/use-generation';
+import { useSharedStyles } from '../../../src/shared-styles';
+import { useColors } from '../../../src/theme';
 
 /** Pushed, because this tab is the root: dismissing to a deck would replace the tabs. */
 const openDeck = (id: string) => router.push({ pathname: '/decks/[id]', params: { id } });
 
 export default function GenerateScreen() {
+  const colors = useColors();
+  const s = useSharedStyles();
   const { data } = useStore();
   const flow = useGenerationFlow();
   const { state, busy, error, ready, working } = flow;

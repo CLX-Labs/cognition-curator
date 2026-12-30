@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Alert } from 'react-native';
+import { Alert } from '../../src/alert';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   communityApi,

@@ -21,7 +21,8 @@ vi.mock('expo-router', () => ({
     React.useEffect(() => (rig.focused ? callback() : undefined), [callback, rig.focused]),
   router: { back: vi.fn(), push: vi.fn() },
 }));
-vi.mock('react-native', () => ({
+vi.mock('react-native', async () => ({
+  ...(await import('./native-doubles')).appearance,
   ActivityIndicator: () => React.createElement('spinner'),
   View: ({ children }: { children: React.ReactNode }) => React.createElement('view', {}, children),
 }));

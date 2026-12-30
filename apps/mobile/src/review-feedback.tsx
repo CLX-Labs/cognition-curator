@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon } from './icon';
-import { Text, colors } from './ui';
+import { Text } from './ui';
 import { useReducedMotion } from './use-reduced-motion';
+import { useColors } from './theme';
 
 export type ReviewFeedback = { id: number; remembered: boolean };
 
@@ -13,6 +14,7 @@ export function ReviewFeedbackCue({
   feedback: ReviewFeedback | null;
   style?: StyleProp<ViewStyle>;
 }) {
+  const colors = useColors();
   const reduceMotion = useReducedMotion();
   const opacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {

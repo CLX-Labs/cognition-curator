@@ -1,14 +1,17 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { colors } from './brand';
+
 import { plural, type ForecastDay } from './forecast';
 import { GrowUp } from './motion';
 import { Text } from './text';
+import { createStyles, useColors } from './theme';
 
 const TRACK = 34;
 
 /** Cards coming due over the next seven days, as bars. Today is filled. */
 export function WeekStrip({ days }: { days: ForecastDay[] }) {
+  const colors = useColors();
+  const styles = useStyles();
   const highest = Math.max(1, ...days.map((day) => day.count));
   return (
     <View style={styles.row}>
@@ -49,10 +52,10 @@ export function WeekStrip({ days }: { days: ForecastDay[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   row: { flexDirection: 'row', gap: 8 },
   day: { flex: 1, alignItems: 'center', gap: 3 },
   count: { fontSize: 13, lineHeight: 16, fontWeight: '700' },
   name: { fontSize: 13, lineHeight: 16, fontWeight: '500', color: colors.muted },
   today: { color: colors.ink, fontWeight: '800' },
-});
+}));

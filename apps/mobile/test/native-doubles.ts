@@ -18,6 +18,7 @@ export const appearance = {
   PlatformColor: (name: string) => name,
   DynamicColorIOS: ({ light }: Props) => light,
   useColorScheme: () => 'light',
+  StyleSheet: { create: <T>(styles: T) => styles },
 };
 
 /** Bar buttons and menu items, by the name VoiceOver gives them. */

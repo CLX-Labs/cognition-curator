@@ -46,9 +46,9 @@ import {
   textSelection,
   tint,
 } from '@expo/ui/swift-ui/modifiers';
-import { colors } from './brand';
 import { Header } from './header';
 import { symbols, type IconName } from './icon';
+import { systemColors as colors } from './theme';
 
 /**
  * Settings, account and other form pages: a SwiftUI Form under the system

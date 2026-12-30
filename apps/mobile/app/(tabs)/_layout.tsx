@@ -1,12 +1,14 @@
 import React from 'react';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { colors } from '../../src/brand';
+
 import { dueCards } from '../../src/repository';
 import { symbols } from '../../src/icon';
 import { useStore } from '../../src/store';
+import { useColors } from '../../src/theme';
 
 /** The system tab bar. Today carries what is due. */
 export default function TabLayout() {
+  const colors = useColors();
   const { data } = useStore();
   const due = dueCards(data).length;
   return (

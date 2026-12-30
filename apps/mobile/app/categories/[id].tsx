@@ -6,10 +6,12 @@ import { categorySummary } from '../../src/category-model';
 import { Icon } from '../../src/icon';
 import { Sheet } from '../../src/sheet';
 import { CoverGrid, ShelfDeck } from '../../src/shelf';
-import { Button, Empty, Screen, Text, colors, reportError, s } from '../../src/ui';
+import { Button, Empty, Screen, Text, reportError } from '../../src/ui';
 import { DeckCover } from '../../src/deck-cover';
 import { nextReviewText, plural } from '../../src/forecast';
 import { useActionScope } from '../../src/use-action-scope';
+import { useSharedStyles } from '../../src/shared-styles';
+import { useColors } from '../../src/theme';
 
 export default function CategoryDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,6 +19,8 @@ export default function CategoryDetail() {
 }
 
 function CategoryDetailSession({ id }: { id: string }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   const { data, mutate, repository } = useStore();
   const actionScope = useActionScope(repository?.ownerId);
   const category = data.reviewSettings?.categories.find((item) => item.id === id);

@@ -6,10 +6,12 @@ import Avatar from './avatar';
 import { ActionRow, FieldRow, FormScreen, Note, Section, Showcase } from './form';
 import { useProfile } from './profile';
 import { chooseProfilePhoto } from './profile-photo';
-import { Text, s } from './ui';
+import { Text } from './ui';
+import { useSharedStyles } from './shared-styles';
 
 /** Who is signed in, at the top of You. */
 export function ProfileHeader({ email }: { email: string | null }) {
+  const s = useSharedStyles();
   const { profile, error, refresh } = useProfile();
   useFocusEffect(
     useCallback(() => {

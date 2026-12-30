@@ -7,7 +7,9 @@ import { marketplaceApi } from './marketplace-api';
 import { Icon } from './icon';
 import { MarketplaceFeedback, MarketplaceListingCard, openGuidelines } from './marketplace-ui';
 import { CoverGrid } from './shelf';
-import { Button, Empty, MenuButton, colors, s } from './ui';
+import { Button, Empty, MenuButton } from './ui';
+import { useSharedStyles } from './shared-styles';
+import { useColors } from './theme';
 
 /** Browse and search published decks, or manage your own. */
 export default function MarketplaceCatalog({
@@ -18,6 +20,8 @@ export default function MarketplaceCatalog({
   /** Changes when the page is pulled to refresh. */
   revision?: number;
 }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   const [query, setQuery] = useState('');
   const [mine, setMine] = useState(false);
   const result = useCommunityResource('marketplace:' + mine + ':' + query, (ownerId) =>

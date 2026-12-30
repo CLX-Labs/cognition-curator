@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { categoryForDeck, scheduledReviewEnabled, type Deck } from '@recollect/contracts';
-import { colors, gutter } from '../../../src/brand';
+import { gutter } from '../../../src/brand';
 import { ContextMenu } from '../../../src/context-menu';
 import { useDeckActions } from '../../../src/deck-actions';
 import { dueDayLabel, nextDueByDeck, plural } from '../../../src/forecast';
@@ -12,7 +12,9 @@ import { ArrivalGroup, Rise } from '../../../src/motion';
 import { activeDeck, dueCards } from '../../../src/repository';
 import { CoverGrid, ShelfDeck, type CoverMark } from '../../../src/shelf';
 import { useStore } from '../../../src/store';
-import { Button, Choices, Empty, Screen, SyncNotice, Text, s } from '../../../src/ui';
+import { Button, Choices, Empty, Screen, SyncNotice, Text } from '../../../src/ui';
+import { useSharedStyles } from '../../../src/shared-styles';
+import { useColors } from '../../../src/theme';
 
 type Side = 'library' | 'discover';
 
@@ -71,6 +73,8 @@ export default function Library() {
 }
 
 function Shelves({ search, onDiscover }: { search: string; onDiscover(): void }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   const { data } = useStore();
   const actions = useDeckActions();
   const query = search.trim().toLocaleLowerCase();

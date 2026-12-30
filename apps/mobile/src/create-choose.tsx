@@ -7,11 +7,14 @@ import { Icon } from './icon';
 import { PopWhen } from './motion';
 import { fitPoster } from './poster-type';
 import { Sheet } from './sheet';
-import { Field, IconButton, Text, colors } from './ui';
+import { Field, IconButton, Text } from './ui';
 import type { GenerationFlow } from './use-generation';
+import { createStyles, useColors } from './theme';
 
 /** Suggested cards side by side. Tap one to keep it or leave it; the pencil opens it in full. */
 export function Choose({ flow, deck }: { flow: GenerationFlow; deck: CoverSource }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [room, setRoom] = useState({ width: 390, height: 440 });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -129,6 +132,8 @@ function Candidate({
   onToggle(): void;
   onEdit(): void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const on = kept || saved;
   const inner = size.width - 40;
   const question = fitPoster(
@@ -241,7 +246,7 @@ function CandidateSheet({
 }
 
 const GAP = 14;
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   stage: { flex: 1, minHeight: 0, marginHorizontal: -gutter },
   card: {
     borderRadius: radius.control + 6,
@@ -267,4 +272,4 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 7, paddingVertical: 14 },
   dot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   current: { transform: [{ scale: 1.25 }] },
-});
+}));

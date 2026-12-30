@@ -5,8 +5,10 @@ import { shareJSON } from './export';
 import { ActionRow, FieldRow, Note, Section, ValueRow, WebRow } from './form';
 import { Sheet } from './sheet';
 import { useStore } from './store';
-import { Button, Text, colors, s } from './ui';
+import { Button, Text } from './ui';
 import PublicLinks from './public-links';
+import { useSharedStyles } from './shared-styles';
+import { useColors } from './theme';
 
 export function AccountDeletionForm() {
   const { session, repository, data, requestAccountDeletion, deletionBusy } = useStore();
@@ -93,6 +95,7 @@ export function AccountDeletionForm() {
 }
 
 export function AccountDeletionRecoveryScreen() {
+  const colors = useColors();
   const {
     deletionRecovery: record,
     deletionError,
@@ -137,6 +140,8 @@ export function AccountDeletionRecoveryScreen() {
 
 /** What happened to a deleted account, one tap away on the welcome screen. */
 export function DeletionReceiptNotice() {
+  const colors = useColors();
+  const s = useSharedStyles();
   const {
     deletionRecovery: record,
     deletionError,

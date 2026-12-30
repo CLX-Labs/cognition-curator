@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert } from 'react-native';
+
 import { router } from 'expo-router';
 import {
   ActionRow,
@@ -18,6 +18,7 @@ import PublicLinks from '../../src/public-links';
 import { useStore } from '../../src/store';
 import { TokenRow } from '../../src/tokens-ui';
 import { reportError } from '../../src/ui';
+import { Alert } from '../../src/alert';
 
 export default function ProfileScreen() {
   const { session, data, repository, signOut, sync, syncState, syncError, widgetError } =

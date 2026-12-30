@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert } from '../../src/alert';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useStore } from '../../src/store';
 import { useCommunityResource } from '../../src/community-api';
@@ -18,13 +19,17 @@ import { FormScreen, LinkRow, Section, Showcase, StatusRows, ValueRow } from '..
 import type { MenuGroup } from '../../src/header';
 import { coverFor } from '../../src/covers';
 import { CoverArt, useDeckPhoto } from '../../src/deck-cover';
-import { Button, Screen, Text, colors, s } from '../../src/ui';
+import { Button, Screen, Text } from '../../src/ui';
+import { useSharedStyles } from '../../src/shared-styles';
+import { createStyles } from '../../src/theme';
 
 export default function MarketplaceDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return <MarketplaceDetailForAccount key={id} id={id} />;
 }
 function MarketplaceDetailForAccount({ id }: { id: string }) {
+  const s = useSharedStyles();
+  const styles = useStyles();
   const { data, repository, sync, refresh } = useStore();
   const result = useCommunityResource('marketplace-detail:' + id, (ownerId) =>
     marketplaceApi.detail(ownerId, id),
@@ -261,7 +266,7 @@ function MarketplaceDetailForAccount({ id }: { id: string }) {
 }
 
 const PREVIEW = 270;
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   preview: {
     width: PREVIEW,
     minHeight: 180,
@@ -270,4 +275,4 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: colors.surface,
   },
-});
+}));

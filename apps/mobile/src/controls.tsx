@@ -36,9 +36,9 @@ import {
   type ModifierConfig,
 } from '@expo/ui/swift-ui/modifiers';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
-import { colors } from './brand';
 import { ink, white } from './covers';
 import { symbols, type IconName } from './icon';
+import { systemColors as colors } from './theme';
 
 /** SwiftUI controls for use inside React Native layouts. Form screens use form.tsx. */
 

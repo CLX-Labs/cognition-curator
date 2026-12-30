@@ -1,9 +1,11 @@
 import React, { useContext } from 'react';
 import { StyleSheet, Text as NativeText, type TextProps } from 'react-native';
-import { colors, TypographyContext } from './brand';
+import { TypographyContext } from './brand';
+import { useColors } from './theme';
 
 /** System text. A style with an Archivo family gets that instead, once it has loaded. */
 export function Text({ style, ...props }: TextProps) {
+  const colors = useColors();
   const loaded = useContext(TypographyContext);
   const family = StyleSheet.flatten(style)?.fontFamily;
   return (

@@ -25,6 +25,7 @@ vi.mock('../src/tokens', () => ({
   },
 }));
 vi.mock('../src/form', async () => (await import('./native-doubles')).form);
+vi.mock('react-native', async () => (await import('./native-doubles')).appearance);
 vi.mock('../src/ui', () => ({
   Text: ({ children }: { children: React.ReactNode }) => React.createElement('text', {}, children),
   s: {},

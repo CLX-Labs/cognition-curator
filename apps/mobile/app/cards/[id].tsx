@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useStore } from '../../src/store';
 import AnswerGenerator from '../../src/answer-generator';
@@ -9,9 +9,15 @@ import { coverFor } from '../../src/covers';
 import { Icon } from '../../src/icon';
 import { KeyboardArea } from '../../src/keyboard-area';
 import { Sheet } from '../../src/sheet';
-import { Button, Empty, Field, Screen, Text, colors, fonts, reportError, s } from '../../src/ui';
+import { Button, Empty, Field, Screen, Text, fonts, reportError } from '../../src/ui';
+import { useSharedStyles } from '../../src/shared-styles';
+import { createStyles, useColors } from '../../src/theme';
+import { Alert } from '../../src/alert';
 
 export default function CardEditor() {
+  const colors = useColors();
+  const s = useSharedStyles();
+  const styles = useStyles();
   const { id, deckId } = useLocalSearchParams<{ id: string; deckId?: string }>();
   const { data, repository, mutate } = useStore();
   const existing = data.cards.find((card) => card.id === id);
@@ -303,7 +309,7 @@ export default function CardEditor() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   question: {
     flex: 0.8,
     fontFamily: fonts.poster,
@@ -334,4 +340,4 @@ const styles = StyleSheet.create({
   },
   answer: { flex: 1, fontSize: 21, lineHeight: 28, color: colors.ink, textAlignVertical: 'top' },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-});
+}));

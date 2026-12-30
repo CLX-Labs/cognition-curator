@@ -15,9 +15,10 @@ import { CoverArt, useDeckPhoto } from './deck-cover';
 import { Icon, type IconName } from './icon';
 import { nativeDriver } from './motion';
 import { ANSWER_WIDTH, descenderRoom, fitPoster } from './poster-type';
-import { Button, IconButton, Text, colors, fonts } from './ui';
+import { Button, IconButton, Text, fonts } from './ui';
 import { isHorizontalReviewDrag, reviewSwipe } from './review-gesture';
 import { useReducedMotion } from './use-reduced-motion';
+import { createStyles, useColors } from './theme';
 
 /** Longer answers read as prose rather than as a headline. */
 const PROSE_LENGTH = 130;
@@ -62,6 +63,8 @@ export default function ReviewCard({
   onRead?(): void;
   onContext?(): void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const reduceMotion = useReducedMotion();
   const { fontScale } = useWindowDimensions();
   const { photo, onError } = useDeckPhoto(imageDataUrl);
@@ -465,6 +468,8 @@ function DragCue({
   icon: IconName;
   title: string;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const range = [14, 50].map((distance) => distance * direction);
   const right = direction > 0;
   const color = right ? colors.onInk : colors.ink;
@@ -492,7 +497,7 @@ function DragCue({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   stage: { flex: 1, minHeight: 0 },
   question: { paddingHorizontal: gutter },
   art: { position: 'absolute', left: '50%' },
@@ -521,4 +526,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
   },
-});
+}));

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert } from 'react-native';
+
 import { router } from 'expo-router';
 import { useStore } from './store';
 import { useProfile } from './profile';
@@ -21,6 +21,7 @@ import {
   openGuidelines,
 } from './marketplace-ui';
 import type { SharedDeckSummary } from '@recollect/contracts';
+import { Alert } from './alert';
 
 /** Publishing a deck, and what its public copy shows. Content of a form page. */
 export default function DeckMarketplace({ deckId }: { deckId: string }) {

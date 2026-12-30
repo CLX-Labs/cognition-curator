@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Platform, type ColorValue } from 'react-native';
+import type { ColorValue } from 'react-native';
 import { router, Stack, useNavigation } from 'expo-router';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
-import { colors, fonts } from './brand';
+import { fonts } from './brand';
 import type { MenuItem } from './controls';
 import { symbols } from './icon';
 import type { IconName } from './icon';
 import { sheetRoutes } from './sheet-routes';
+import { systemColors as colors } from './theme';
 
 export type HeaderAction = {
   label: string;
@@ -28,7 +29,7 @@ export type MenuGroup = {
 };
 export type HeaderSearch = { placeholder: string; onChange(text: string): void };
 
-const glass = Platform.OS === 'ios' && isLiquidGlassAvailable();
+const glass = isLiquidGlassAvailable();
 
 // The toolbar reads its children by type, so these are elements and not a component.
 const menuActions = (items: MenuItem[]) =>

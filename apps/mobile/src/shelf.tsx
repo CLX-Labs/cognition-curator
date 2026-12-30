@@ -1,16 +1,19 @@
 import React, { useRef, useState } from 'react';
 import { Animated, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { colors, gutter } from './brand';
+import { gutter } from './brand';
 import { DeckCover, type CoverDeck } from './deck-cover';
 import { Icon, type IconName } from './icon';
 import { nativeDriver, PressScale } from './motion';
 import { Text } from './text';
 import { useReducedMotion } from './use-reduced-motion';
+import { createStyles, useColors } from './theme';
 
 /** What a deck's corner says: how many cards wait, or a state. Nothing when it can rest. */
 export type CoverMark = { count: number } | { icon: IconName };
 
 function Mark({ mark, size }: { mark: CoverMark; size: number }) {
+  const colors = useColors();
+  const styles = useStyles();
   const counted = 'count' in mark;
   return (
     <View
@@ -55,6 +58,7 @@ export function ShelfDeck({
   onPress(): void;
   onLongPress?(): void;
 }) {
+  const styles = useStyles();
   return (
     <PressScale
       to={0.95}
@@ -162,7 +166,7 @@ export function CoverCarousel<Item extends { id: string }>({
 const CAROUSEL_GAP = 6;
 const ROOM_FOR_MARK = 18;
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   shadow: { boxShadow: '0 10px 24px rgba(17, 17, 17, 0.16)', borderRadius: 10 },
   mark: {
     position: 'absolute',
@@ -173,4 +177,4 @@ const styles = StyleSheet.create({
     borderColor: colors.background,
   },
   markText: { fontWeight: '800', color: colors.onInk, fontVariant: ['tabular-nums'] },
-});
+}));

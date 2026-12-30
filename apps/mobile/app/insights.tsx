@@ -4,7 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { recallInsightsSchema, type InsightDays, type RecallInsights } from '@recollect/contracts';
 import { useStore } from '../src/store';
 import { api } from '../src/api';
-import { Button, Empty, Screen, Text, colors, s } from '../src/ui';
+import { Button, Empty, Screen, Text } from '../src/ui';
 import {
   explainInsights,
   InsightCardHistory,
@@ -13,8 +13,12 @@ import {
   InsightSummary,
 } from '../src/insight-panels';
 import { personalInsights } from '../src/personal-insights';
+import { useSharedStyles } from '../src/shared-styles';
+import { useColors } from '../src/theme';
 
 export default function InsightsScreen() {
+  const colors = useColors();
+  const s = useSharedStyles();
   const params = useLocalSearchParams<{
     deckId?: string;
     cardId?: string;

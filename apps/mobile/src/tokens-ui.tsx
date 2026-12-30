@@ -6,8 +6,9 @@ import { useStore } from './store';
 import { useAppActive } from './polling';
 import { fetchTokenWallet, onTokenWalletChanged } from './tokens';
 import { ActionRow, LinkRow, Note } from './form';
-import { s, Text } from './ui';
+import { Text } from './ui';
 import { plural } from './forecast';
+import { useSharedStyles } from './shared-styles';
 
 export function useTokenWallet(refreshKey?: string | number | boolean) {
   const { repository } = useStore();
@@ -60,6 +61,7 @@ export function useTokenWallet(refreshKey?: string | number | boolean) {
 
 /** What keeping a suggestion costs. Absent unless tokens are switched on for this account. */
 export function GenerationTokenNotice({ refreshKey }: { refreshKey?: string | number | boolean }) {
+  const s = useSharedStyles();
   const { wallet } = useTokenWallet(refreshKey);
   if (!wallet?.enabled) return null;
   return (

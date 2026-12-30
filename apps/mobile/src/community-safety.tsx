@@ -1,9 +1,9 @@
-import { Alert } from 'react-native';
 import { router } from 'expo-router';
 import { blockedUsersSchema } from '@recollect/contracts';
 import { api } from './api';
 import { useCommunityResource } from './community-api';
 import { ActionRow, Section, StatusRows } from './form';
+import { Alert } from './alert';
 
 /** Report or block a person, for their page's menu. */
 export function useFriendSafety({ userId, name }: { userId: string; name: string }) {

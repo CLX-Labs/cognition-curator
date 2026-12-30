@@ -7,9 +7,11 @@ import { CoverArt, CoverEdge } from './deck-cover';
 import { fitPoster } from './poster-type';
 import { Sheet } from './sheet';
 import { useStore } from './store';
-import { Button, IconButton, MenuButton, Text, colors, s } from './ui';
+import { Button, IconButton, MenuButton, Text } from './ui';
 import type { GenerationFlow } from './use-generation';
 import { useReducedMotion } from './use-reduced-motion';
+import { useSharedStyles } from './shared-styles';
+import { useColors } from './theme';
 
 const ideas = ['French verbs', 'World capitals', 'Guitar chords', 'Coffee basics', 'Bird calls'];
 
@@ -34,6 +36,8 @@ export function Compose({
   /** The keyboard is up: only the poster and the button stay. */
   typing: boolean;
 }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   const { data } = useStore();
   const [editingCover, setEditingCover] = useState(false);
   const [room, setRoom] = useState({ width: 300, height: 380 });

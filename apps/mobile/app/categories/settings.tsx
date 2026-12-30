@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Alert } from 'react-native';
+
 import { router, useLocalSearchParams } from 'expo-router';
 import { useStore } from '../../src/store';
 import { cadenceDraft, parseCadence, settingsInput } from '../../src/category-model';
@@ -7,6 +7,7 @@ import { ActionRow, FieldRow, FormScreen, LinkRow, Section, ToggleRow } from '..
 import { CadenceEditor } from '../../src/review-settings-ui';
 import { reportError } from '../../src/ui';
 import { useActionScope } from '../../src/use-action-scope';
+import { Alert } from '../../src/alert';
 
 export default function CategorySettings() {
   const { id } = useLocalSearchParams<{ id: string }>();

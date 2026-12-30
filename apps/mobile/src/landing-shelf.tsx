@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { View, type ColorValue } from 'react-native';
-import { colors } from './brand';
+
 import { DeckCover, type CoverDeck } from './deck-cover';
 import { FillBar, Land, motion } from './motion';
 import { Text } from './text';
+import { useColors } from './theme';
 
 const POSTERS = 5;
 const GAP = 12;
@@ -14,7 +15,7 @@ export const landingTime = (decks: number) => 260 + Math.min(decks, POSTERS) * m
 /** Decks returning to the shelf. The app's one closing gesture, at any size. */
 export default function LandingShelf({
   decks,
-  color = colors.ink,
+  color,
   play = true,
   largest = 156,
 }: {
@@ -24,6 +25,8 @@ export default function LandingShelf({
   play?: boolean;
   largest?: number;
 }) {
+  const colors = useColors();
+  const shelf = color ?? colors.ink;
   const [room, setRoom] = useState(350);
   const shown = decks.slice(0, POSTERS);
   const width = Math.min(
@@ -49,12 +52,18 @@ export default function LandingShelf({
       <FillBar
         amount={1}
         from={play ? 0 : 1}
-        color={color}
+        color={shelf}
         style={{ height: 6, borderRadius: 3 }}
       />
       {decks.length > POSTERS && (
         <Text
-          style={{ paddingHorizontal: GAP, paddingTop: 4, fontSize: 14.5, lineHeight: 19, color }}
+          style={{
+            paddingHorizontal: GAP,
+            paddingTop: 4,
+            fontSize: 14.5,
+            lineHeight: 19,
+            color: shelf,
+          }}
         >
           +{decks.length - POSTERS}
         </Text>

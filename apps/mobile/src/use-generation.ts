@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+
 import { router, useLocalSearchParams } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { generationRequestSchema, type GenerationCandidate } from '@recollect/contracts';
@@ -18,6 +18,7 @@ import { useAppActive, usePolling } from './polling';
 import { starterColor } from './starter-topics';
 import { useStore } from './store';
 import { useTokenWallet } from './tokens-ui';
+import { Alert } from './alert';
 
 type Replacement = { deckId: string; topic: string; count: number };
 

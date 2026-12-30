@@ -3,7 +3,8 @@ import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Updates from 'expo-updates';
 import { createUpdateChecker } from './release';
-import { colors, Text } from './ui';
+import { Text } from './ui';
+import { createStyles } from './theme';
 
 type UpdateState = ReturnType<typeof Updates.useUpdates> & {
   enabled: boolean;
@@ -82,6 +83,7 @@ export function useAppUpdates() {
 }
 
 export function UpdateNotice() {
+  const styles = useStyles();
   const { enabled, pending, restarting, restart } = useAppUpdates();
   const insets = useSafeAreaInsets();
   const [dismissed, setDismissed] = useState(false);
@@ -127,7 +129,7 @@ export function UpdateNotice() {
     </View>
   );
 }
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   notice: {
     backgroundColor: colors.ink,
     paddingHorizontal: 20,
@@ -148,4 +150,4 @@ const styles = StyleSheet.create({
   restartText: { fontWeight: '700', fontSize: 16 },
   later: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
   laterText: { color: colors.onInk, fontSize: 16, fontWeight: '500' },
-});
+}));

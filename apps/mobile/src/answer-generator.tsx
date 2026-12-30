@@ -12,11 +12,13 @@ import {
   type GenerationWorkflow,
 } from './generation';
 import { Sheet } from './sheet';
-import { Button, colors, s, Text } from './ui';
+import { Button, Text } from './ui';
 import { useAppActive, usePolling } from './polling';
 import { AIConsentSheet } from './ai-consent-sheet';
 import { useAIConsent } from './ai-consent-ui';
 import { GenerationTokenNotice } from './tokens-ui';
+import { useSharedStyles } from './shared-styles';
+import { useColors } from './theme';
 
 export default function AnswerGenerator({
   cardId,
@@ -37,6 +39,8 @@ export default function AnswerGenerator({
   onRestoreQuestion(question: string): void;
   onPendingChange?(pending: boolean): void;
 }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   const focused = useIsFocused();
   const active = useAppActive();
   const { repository, sync, refresh } = useStore();

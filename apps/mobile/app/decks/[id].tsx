@@ -10,7 +10,9 @@ import { Icon } from '../../src/icon';
 import { Land } from '../../src/motion';
 import { activeDeck, dueCards } from '../../src/repository';
 import { useStore } from '../../src/store';
-import { Button, Empty, Screen, Text, colors, s } from '../../src/ui';
+import { Button, Empty, Screen, Text } from '../../src/ui';
+import { useSharedStyles } from '../../src/shared-styles';
+import { createStyles, useColors } from '../../src/theme';
 
 const PAGE = 40;
 
@@ -32,6 +34,9 @@ export default function DeckDetail() {
 }
 
 function DeckPage({ id, arrived }: { id: string; arrived: boolean }) {
+  const colors = useColors();
+  const s = useSharedStyles();
+  const styles = useStyles();
   const { data } = useStore();
   const actions = useDeckActions();
   const [search, setSearch] = useState('');
@@ -229,6 +234,7 @@ function DeckPage({ id, arrived }: { id: string; arrived: boolean }) {
 }
 
 function Fact({ value, label, color }: { value: number; label: string; color: string }) {
+  const s = useSharedStyles();
   return (
     <View accessible accessibilityLabel={value + ' ' + label}>
       <Text allowFontScaling={false} style={[s.metric, { color }]}>
@@ -240,6 +246,7 @@ function Fact({ value, label, color }: { value: number; label: string; color: st
 }
 
 function Description({ text }: { text: string }) {
+  const s = useSharedStyles();
   const [open, setOpen] = useState(false);
   return (
     <Text
@@ -252,7 +259,7 @@ function Description({ text }: { text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   facts: { flexDirection: 'row', alignItems: 'flex-end', gap: 16 },
   numbers: { flex: 1, flexDirection: 'row', gap: 22 },
   when: {
@@ -264,4 +271,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   whenText: { fontSize: 13, lineHeight: 17, fontWeight: '700', color: colors.muted },
-});
+}));

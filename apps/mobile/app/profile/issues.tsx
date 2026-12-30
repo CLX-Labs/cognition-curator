@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Alert } from 'react-native';
+
 import { ActionRow, FormScreen, Note, Section, TextRow } from '../../src/form';
 import type { LocalIssue } from '../../src/repository';
 import { useStore } from '../../src/store';
 import { reportError } from '../../src/ui';
+import { Alert } from '../../src/alert';
 
 /** Changes the server could not apply, each waiting for a choice. */
 export default function SyncIssues() {

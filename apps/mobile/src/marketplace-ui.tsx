@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Alert, Linking, View } from 'react-native';
+import { ActivityIndicator, Linking, View } from 'react-native';
 import { router } from 'expo-router';
 import type { MarketplaceListing } from '@recollect/contracts';
 import { DeckCover } from './deck-cover';
@@ -8,7 +8,10 @@ import { Section, ToggleRow } from './form';
 import { marketplaceApi } from './marketplace-api';
 import { ShelfDeck } from './shelf';
 import { useCommunityResource } from './community-api';
-import { Button, Text, colors, reportError, s } from './ui';
+import { Button, Text, reportError } from './ui';
+import { useSharedStyles } from './shared-styles';
+import { useColors } from './theme';
+import { Alert } from './alert';
 
 export function openGuidelines() {
   void Linking.openURL('https://recollect-ai.netlify.app/community-guidelines/').catch(reportError);
@@ -23,6 +26,8 @@ export function MarketplaceFeedback({
   error: string | null;
   retry(): void;
 }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   if (error)
     return (
       <View style={{ gap: 10 }}>
@@ -88,6 +93,7 @@ export function MarketplaceListingCard({
   listing: MarketplaceListing;
   width: number;
 }) {
+  const s = useSharedStyles();
   const { download } = listing;
   return (
     <View style={{ width, gap: 8 }}>

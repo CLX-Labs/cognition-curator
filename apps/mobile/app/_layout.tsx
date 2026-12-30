@@ -7,7 +7,7 @@ import { useFonts } from 'expo-font';
 import { restoreAppearance } from '../src/appearance';
 import { StoreProvider, useStore } from '../src/store';
 import Login from '../src/login';
-import { colors, s, Text } from '../src/ui';
+import { Text } from '../src/ui';
 import { AppUpdateProvider, UpdateNotice } from '../src/app-updates';
 import { fonts, TypographyContext } from '../src/brand';
 import { ProfileProvider } from '../src/profile';
@@ -19,6 +19,8 @@ import { useReducedMotion } from '../src/use-reduced-motion';
 import archivoDisplay from '../assets/fonts/ArchivoDisplay-ExtraBold.ttf';
 import archivoAnswer from '../assets/fonts/ArchivoAnswer-ExtraBold.ttf';
 import archivoPoster from '../assets/fonts/ArchivoPoster-ExtraBold.ttf';
+import { useSharedStyles } from '../src/shared-styles';
+import { useColors } from '../src/theme';
 
 const brandFonts = {
   [fonts.display]: archivoDisplay,
@@ -40,6 +42,8 @@ const fullScreen = {
 } as const;
 
 function AppNavigation() {
+  const colors = useColors();
+  const s = useSharedStyles();
   const { ready, session, initializationError, repository, deletionRecovery } = useStore();
   if (!ready) return <LaunchScreen />;
   if (deletionRecovery && !deletionRecovery.localCleared) return <AccountDeletionRecoveryScreen />;

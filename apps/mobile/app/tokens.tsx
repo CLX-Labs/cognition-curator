@@ -5,12 +5,14 @@ import { useIsFocused } from 'expo-router/react-navigation';
 import type { TokenSubscriptionProduct } from '../modules/recollect-billing';
 import { ActionRow, FormScreen, Note, Section, Showcase, ValueRow, WebRow } from '../src/form';
 import { PRIVACY_URL } from '../src/public-links';
-import { fonts, s, Text } from '../src/ui';
+import { fonts, Text } from '../src/ui';
 import { useTokenWallet } from '../src/tokens-ui';
 import { useStore } from '../src/store';
 import { verifyTokenPurchase } from '../src/tokens';
+import { useSharedStyles } from '../src/shared-styles';
 
 export default function TokensScreen() {
+  const s = useSharedStyles();
   const { wallet, loading, error, refresh } = useTokenWallet();
   if (!wallet?.enabled)
     return (

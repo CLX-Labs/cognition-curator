@@ -4,7 +4,9 @@ import { AI_CONSENT_TEXT } from './ai-consent';
 import type { useAIConsent } from './ai-consent-ui';
 import { Icon } from './icon';
 import { Sheet } from './sheet';
-import { Button, Text, colors, s } from './ui';
+import { Button, Text } from './ui';
+import { useSharedStyles } from './shared-styles';
+import { useColors } from './theme';
 
 /** Shown the first time someone asks for suggestions, before anything is sent. */
 export function AIConsentSheet({
@@ -16,6 +18,8 @@ export function AIConsentSheet({
   onClose(): void;
   consent: ReturnType<typeof useAIConsent>;
 }) {
+  const colors = useColors();
+  const s = useSharedStyles();
   return (
     <Sheet
       open={open}

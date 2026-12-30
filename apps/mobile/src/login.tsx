@@ -1,17 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Image,
   Linking,
-  Platform,
   Pressable,
   StatusBar,
   StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
-import * as AppleAuthentication from 'expo-apple-authentication';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeletionReceiptNotice } from './account-deletion';
 import { api, developmentAuthEnabled } from './api';
@@ -21,6 +18,7 @@ import { Icon } from './icon';
 import { Land, nativeDriver } from './motion';
 import { PRIVACY_URL, SUPPORT_URL } from './public-links';
 import { releaseStamp } from './release-panel';
+import { SignIn } from './sign-in';
 import { useStore } from './store';
 import { Text, fonts, reportError } from './ui';
 import { useReducedMotion } from './use-reduced-motion';
@@ -39,25 +37,10 @@ export default function Login() {
   const styles = useStyles();
   const { deletionBusy } = useStore();
   const window = useWindowDimensions();
-  const [available, setAvailable] = useState<boolean | null>(Platform.OS === 'ios' ? null : false);
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(0);
   const [room, setRoom] = useState(0);
   const offset = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    let active = true;
-    if (Platform.OS === 'ios')
-      void AppleAuthentication.isAvailableAsync()
-        .then((value) => {
-          if (active) setAvailable(value);
-        })
-        .catch(() => {
-          if (active) setAvailable(false);
-        });
-    return () => {
-      active = false;
-    };
-  }, []);
   async function signIn(developmentEmail?: string) {
     setBusy(true);
     try {
@@ -185,25 +168,12 @@ export default function Login() {
           ))}
         </View>
         <View style={styles.actions}>
-          {available ? (
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-              cornerRadius={27}
-              style={{ width: '100%', height: 54, opacity: busy || deletionBusy ? 0.5 : 1 }}
-              onPress={() => {
-                if (!busy && !deletionBusy) void signIn();
-              }}
-            />
-          ) : available === null || busy ? (
-            <ActivityIndicator color={palette.text} style={{ height: 54 }} />
-          ) : (
-            <Text style={[styles.unavailable, { color: palette.text }]}>
-              {Platform.OS === 'ios'
-                ? 'Sign in with Apple is not available on this device.'
-                : 'Continue on iPhone or iPad with Sign in with Apple.'}
-            </Text>
-          )}
+          <SignIn
+            busy={busy}
+            blocked={deletionBusy}
+            color={palette.text}
+            onApple={() => void signIn()}
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Privacy, support and version"
@@ -407,7 +377,6 @@ const useStyles = createStyles((colors) => ({
     paddingHorizontal: 24,
     paddingBottom: 6,
   },
-  unavailable: { minHeight: 54, fontSize: 16, textAlign: 'center' },
   help: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   shadow: { borderRadius: 14, boxShadow: '0 14px 30px rgba(17, 17, 17, 0.28)' },
   badge: {

@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { ColorValue } from 'react-native';
-import { router, Stack, useNavigation } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { fonts } from './brand';
 import type { MenuItem } from './controls';
 import { symbols } from './icon';
 import type { IconName } from './icon';
-import { sheetRoutes } from './sheet-routes';
 import { systemColors as colors } from './theme';
+import { useInSheet } from './use-in-sheet';
 
 export type HeaderAction = {
   label: string;
@@ -45,16 +45,6 @@ const menuActions = (items: MenuItem[]) =>
       {item.title}
     </Stack.Toolbar.MenuAction>
   ));
-
-/** Whether this page is a sheet, or was opened from one. Those have no back button. */
-function useInSheet() {
-  const navigation = useNavigation();
-  const [inSheet] = useState(() => {
-    const state = navigation.getState();
-    return !!state?.routes.slice(0, state.index + 1).some(({ name }) => name in sheetRoutes);
-  });
-  return inSheet;
-}
 
 /** The system navigation bar of the current page. */
 export function Header({

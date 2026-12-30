@@ -10,7 +10,7 @@ export const symbols = {
   plus: symbol({ ios: 'plus', android: 'add' }),
   progress: symbol({ ios: 'chart.bar.fill', android: 'bar_chart' }),
   close: symbol({ ios: 'xmark', android: 'close' }),
-  more: symbol({ ios: 'ellipsis', android: 'more_horiz' }),
+  more: symbol({ ios: 'ellipsis', android: 'more_vert' }),
   sliders: symbol({ ios: 'slider.horizontal.3', android: 'tune' }),
   check: symbol({ ios: 'checkmark', android: 'check' }),
   again: symbol({ ios: 'arrow.counterclockwise', android: 'replay' }),
@@ -34,6 +34,7 @@ export const symbols = {
   trash: symbol({ ios: 'trash', android: 'delete' }),
   flame: symbol({ ios: 'flame.fill', android: 'local_fire_department' }),
   contrast: symbol({ ios: 'circle.lefthalf.filled', android: 'contrast' }),
+  search: symbol({ ios: 'magnifyingglass', android: 'search' }),
   info: symbol({ ios: 'info.circle', android: 'info' }),
 } as const;
 export type IconName = keyof typeof symbols;

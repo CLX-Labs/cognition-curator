@@ -80,6 +80,15 @@ export function FormScreen({
   );
 }
 
+/** The rows of a form alone, for pages that have their own frame. */
+export function FormBody({ children }: { children: React.ReactNode }) {
+  return (
+    <Host style={{ flex: 1 }} useViewportSizeMeasurement>
+      <NativeForm>{children}</NativeForm>
+    </Host>
+  );
+}
+
 export function Section({
   title,
   footer,

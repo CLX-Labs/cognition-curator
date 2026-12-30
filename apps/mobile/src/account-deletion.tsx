@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Form, Host } from '@expo/ui/swift-ui';
 import { shareJSON } from './export';
-import { ActionRow, FieldRow, Note, Section, ValueRow, WebRow } from './form';
+import { ActionRow, FieldRow, FormBody, Note, Section, ValueRow, WebRow } from './form';
 import { Sheet } from './sheet';
 import { useStore } from './store';
 import { Button, Text } from './ui';
@@ -106,34 +105,32 @@ export function AccountDeletionRecoveryScreen() {
   const receipt = record.receipt;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
-      <Host style={{ flex: 1 }} useViewportSizeMeasurement>
-        <Form>
-          <Section
-            title={receipt ? 'Deletion request received' : 'Check your deletion request'}
-            footer="Your other accounts and their local libraries are not removed."
-          >
-            <Note>
-              {receipt
-                ? receipt.status === 'completed'
-                  ? 'The server confirmed permanent account deletion. Finish removing its data from this device.'
-                  : 'Your account is disabled and permanent deletion is pending. We are removing its data from this device.'
-                : 'The connection ended before the deletion request could be confirmed. Confirm with Apple to safely check or retry the same request. This screen will not guess whether deletion completed.'}
-            </Note>
-            {!!deletionError && <Note tone="danger">{deletionError}</Note>}
-            <ActionRow
-              title={receipt ? 'Finish removing local data' : 'Confirm with Apple & check request'}
-              strong
-              loading={deletionBusy}
-              disabled={deletionBusy}
-              onPress={() => void retryAccountDeletion()}
-            />
-            <ValueRow title="Reference" value={record.receipt?.requestId ?? record.operationId} />
-          </Section>
-          <Section>
-            <PublicLinks />
-          </Section>
-        </Form>
-      </Host>
+      <FormBody>
+        <Section
+          title={receipt ? 'Deletion request received' : 'Check your deletion request'}
+          footer="Your other accounts and their local libraries are not removed."
+        >
+          <Note>
+            {receipt
+              ? receipt.status === 'completed'
+                ? 'The server confirmed permanent account deletion. Finish removing its data from this device.'
+                : 'Your account is disabled and permanent deletion is pending. We are removing its data from this device.'
+              : 'The connection ended before the deletion request could be confirmed. Confirm with Apple to safely check or retry the same request. This screen will not guess whether deletion completed.'}
+          </Note>
+          {!!deletionError && <Note tone="danger">{deletionError}</Note>}
+          <ActionRow
+            title={receipt ? 'Finish removing local data' : 'Confirm with Apple & check request'}
+            strong
+            loading={deletionBusy}
+            disabled={deletionBusy}
+            onPress={() => void retryAccountDeletion()}
+          />
+          <ValueRow title="Reference" value={record.receipt?.requestId ?? record.operationId} />
+        </Section>
+        <Section>
+          <PublicLinks />
+        </Section>
+      </FormBody>
     </SafeAreaView>
   );
 }

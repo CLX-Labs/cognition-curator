@@ -9,24 +9,17 @@ import { StoreProvider, useStore } from '../src/store';
 import Login from '../src/login';
 import { Text } from '../src/ui';
 import { AppUpdateProvider, UpdateNotice } from '../src/app-updates';
-import { fonts, TypographyContext } from '../src/brand';
+import { AlertHost } from '../src/alert';
+import { appFonts } from '../src/app-fonts';
+import { TypographyContext } from '../src/brand';
 import { ProfileProvider } from '../src/profile';
 import { AccountDeletionRecoveryScreen } from '../src/account-deletion';
 import TokenPurchaseObserver from '../src/token-purchase-observer';
 import LaunchScreen from '../src/launch-screen';
-import { sheetRoutes } from '../src/sheet-routes';
+import { sheetRoutes, stackOptions } from '../src/sheet-routes';
 import { useReducedMotion } from '../src/use-reduced-motion';
-import archivoDisplay from '../assets/fonts/ArchivoDisplay-ExtraBold.ttf';
-import archivoAnswer from '../assets/fonts/ArchivoAnswer-ExtraBold.ttf';
-import archivoPoster from '../assets/fonts/ArchivoPoster-ExtraBold.ttf';
 import { useSharedStyles } from '../src/shared-styles';
 import { useColors } from '../src/theme';
-
-const brandFonts = {
-  [fonts.display]: archivoDisplay,
-  [fonts.answer]: archivoAnswer,
-  [fonts.poster]: archivoPoster,
-};
 
 // Before anything is drawn, so a saved choice never flashes the other one.
 restoreAppearance();
@@ -64,10 +57,7 @@ function AppNavigation() {
   return (
     <Stack
       key={session.user.id}
-      screenOptions={{
-        headerBackButtonDisplayMode: 'minimal',
-        contentStyle: { backgroundColor: colors.background },
-      }}
+      screenOptions={{ ...stackOptions, contentStyle: { backgroundColor: colors.background } }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="review" options={fullScreen} />
@@ -79,7 +69,7 @@ function AppNavigation() {
   );
 }
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts(brandFonts);
+  const [fontsLoaded, fontError] = useFonts(appFonts);
   // Navigation bars take their own appearance from the theme. Their colours are set per page.
   const theme = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme;
   // Read during launch, so the first screen already knows whether to move.
@@ -96,6 +86,7 @@ export default function RootLayout() {
                 <View style={{ flex: 1 }}>
                   {fontsLoaded || fontError ? <AppNavigation /> : <LaunchScreen />}
                   <UpdateNotice />
+                  <AlertHost />
                 </View>
               </ThemeProvider>
             </AppUpdateProvider>

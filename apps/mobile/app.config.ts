@@ -35,8 +35,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'collect.software.cognitioncurator',
-    // Light until its interface is chosen.
-    userInterfaceStyle: 'light',
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
+      monochromeImage: './assets/adaptive-icon-monochrome.png',
+      backgroundColor: '#F5DBB9',
+    },
+    predictiveBackGestureEnabled: true,
   },
   plugins: [
     'expo-router',
@@ -60,6 +64,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         backgroundColor: '#F7F5F0',
         // Kept in step with `splash` in src/brand.ts.
         ios: { dark: { image: './assets/splash-dark.png', backgroundColor: '#000000' } },
+        // Android crops the image to a circle, so it is smaller and has round corners.
+        android: {
+          image: './assets/splash-dark.png',
+          imageWidth: 150,
+          backgroundColor: '#F7F5F0',
+          dark: { image: './assets/splash-dark.png', backgroundColor: '#000000' },
+        },
       },
     ],
     ['expo-build-properties', { ios: { deploymentTarget: '18.4' } }],

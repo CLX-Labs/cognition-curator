@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, useColorScheme, View } from 'react-native';
 
+import { splash } from './splash';
 import { Text } from './text';
 import { createStyles, useColors } from './theme';
-
-/** As the native splash in app.config.ts, so launch reads as one screen. */
-const ICON = 160;
 
 /** Shown between the splash and the app. Progress only appears if it takes a while. */
 export default function LaunchScreen({ message }: { message?: string }) {
@@ -25,9 +23,9 @@ export default function LaunchScreen({ message }: { message?: string }) {
       style={styles.screen}
     >
       <Image
-        source={dark ? require('../assets/splash-dark.png') : require('../assets/icon.png')}
+        source={dark ? splash.dark : splash.light}
         resizeMode="contain"
-        style={{ width: ICON, height: ICON }}
+        style={{ width: splash.size, height: splash.size }}
       />
       {slow && (
         <View style={styles.progress}>

@@ -145,6 +145,18 @@ The way out appears after 0.7 seconds (`EXIT_DELAY` in `session-complete.tsx`). 
 
 With Reduce Motion on, everything appears in its final place, and presses dim instead of shrinking.
 
+### Widget
+
+The iOS widget is a small pile of the app's cards. In front is a poster with today's question in place of a deck's name, its drawing standing on the edge of a sheet tucked underneath. The next decks' cards fan out behind it, and the count from the cover's corner lies on top, as a tick when nothing is due.
+
+- **Tap the card** and the sheet rises with the answer under the question, as in review. Tap the question to put it back, or the answer to open that card in the app.
+- **Tap the pile** (medium and large) and the card behind comes forward. Decks take turns, so the colours change.
+- **Large** adds Today's week of bars and a play button on the deck's darker colour.
+
+Nothing on the widget records a review. The answer needs an unlocked device, and it goes back at midnight with the day's new question.
+
+The app sends finished covers and the forecast (`widget-card.ts`), so Swift repeats no palette or keyword. Signed out, the pile is blue; an empty library's is yellow. As in review, the drawing gives way before a question gets small. Covers do not change in the dark, and the answer sheet follows the appearance. Where the system removes the background, as in tinted and clear Home Screens and StandBy, everything is white in a few strengths. The Control Center button uses the Today tab's symbol.
+
 ### Forecast
 
 Today shows cards coming due over the next seven days (`forecast.ts`). Overdue cards count today, paused decks are left out, and each card appears once because its date after the next review is not known yet.

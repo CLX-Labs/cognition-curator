@@ -10,4 +10,4 @@ Each file is a static instance of the official variable font, [`Archivo[wdth,wgh
 | `ArchivoAnswer-ExtraBold`  | 80    | 800    | Answers, figures, rating labels        |
 | `ArchivoPoster-ExtraBold`  | 68    | 800    | Covers, questions, the largest numbers |
 
-`app/_layout.tsx` loads them with the existing Expo font module, and `src/brand.ts` names their roles. Interface text is the system font; a role passed to the shared `Text` component as `fontFamily` uses Archivo. No native font config plugin is required. Archivo covers Latin and Vietnamese; other scripts fall back to the system font.
+`app/_layout.tsx` loads them with the existing Expo font module, and `src/brand.ts` names their roles. Interface text is the system font; a role passed to the shared `Text` component as `fontFamily` uses Archivo. The app needs no native font config plugin; `plugins/withRecollectWidget.cjs` bundles the poster and answer cuts with the iOS widget. Archivo covers Latin and Vietnamese; other scripts fall back to the system font.

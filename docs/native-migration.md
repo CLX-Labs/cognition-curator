@@ -69,7 +69,7 @@ Retain the reader for the supported upgrade window. Removing it needs evidence a
 | URL scheme          | `cognitioncurator`                                          |
 | Minimum OS          | iOS 18.4, matching the old app's current minimum            |
 
-Home Screen small/medium widgets retain open-to-review behavior. The Control Center button opens the same review route. Both read an owner-scoped, atomically encoded snapshot. They perform no network requests and do not apply reviews in a widget process. The due count is a snapshot from the app, not a guarantee of continuous background recalculation. The platform decides when requested refreshes appear; an already rendered timeline cannot be remotely erased synchronously.
+Home Screen widgets (small, medium and large) open the card on show; its answer can be read in place first. The Control Center button opens the same review route. Both read an owner-scoped, atomically encoded snapshot. They perform no network requests and do not apply reviews in a widget process. The due count is a snapshot from the app, not a guarantee of continuous background recalculation. The platform decides when requested refreshes appear; an already rendered timeline cannot be remotely erased synchronously.
 
 The app supplies the next due card when one exists. With nothing due, it supplies
 a random saved card, including cards scheduled for later or in paused decks. That
@@ -80,6 +80,18 @@ or a signed-out account has no personal card to display. Logout and account
 switches still clear the previous owner's content. Preview text is bounded before
 crossing the native bridge so long multilingual cards cannot exceed its payload
 limit. These selection changes use the existing snapshot format and support OTA.
+
+Each card may carry an optional `cover` with its deck's colours and drawing. Older
+snapshots without it still decode, and an unusable cover is dropped without losing
+the card. `withRecollectWidget.cjs` copies the cover drawings and the cover fonts
+from `apps/mobile/assets` into the extension's `Shelf` folder, so a new or changed
+drawing reaches the widget only with a new binary.
+
+`week` is an optional seven-day forecast with its local start date. It draws the large
+widget's bars and keeps the count right after midnight while the app stays closed.
+Taps on the widget (another card, show the answer) are kept in the App Group under
+`recollect.widget.turn.v1`, tied to the owner and the local day, and cleared with the
+snapshot. They never reach the app or change a schedule.
 
 The plugin declares the extension and App Group in EAS app-extension metadata, adds source/resource and embed phases, and assigns entitlement files in both Debug and Release. The generated target is `CognitionCuratorWidget`; installed continuity depends on the preserved bundle/kind rather than the old Xcode target's display name. The plugin refuses a different main bundle identity instead of accidentally attaching the old group's data to a new application.
 

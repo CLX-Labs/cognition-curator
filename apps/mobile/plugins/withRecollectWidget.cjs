@@ -9,6 +9,13 @@ const {
 const TARGET = 'CognitionCuratorWidget';
 const BUNDLE = 'collect.software.cognition-curator.CognitionCuratorWidget';
 const GROUP = 'group.collect.software.cognition-curator';
+/** The app's own cover drawings and type, bundled with the extension. */
+const ARTWORK = 'Shelf';
+const FONT_FILES = [
+  'ArchivoPoster-ExtraBold.ttf',
+  'ArchivoAnswer-ExtraBold.ttf',
+  'Archivo-LICENSE.txt',
+];
 const unquote = (value) => String(value ?? '').replace(/^"|"$/g, '');
 
 function configureProject(project, config) {
@@ -41,10 +48,15 @@ function configureProject(project, config) {
     const filePath = `${TARGET}/${file}`;
     if (!project.hasFile(filePath)) project.addSourceFile(filePath, { target: uuid }, groupKey);
   }
-  const privacyPath = `${TARGET}/PrivacyInfo.xcprivacy`;
-  if (!project.hasFile(privacyPath)) {
+  for (const [name, options] of [
+    ['PrivacyInfo.xcprivacy'],
+    // A folder reference: Xcode copies whatever prebuild put in it.
+    [ARTWORK, { lastKnownFileType: 'folder' }],
+  ]) {
+    const filePath = `${TARGET}/${name}`;
+    if (project.hasFile(filePath)) continue;
     // node-xcode's addResourceFile assumes a global Resources group, which Expo's template does not have.
-    const resource = project.addFile(privacyPath, groupKey);
+    const resource = project.addFile(filePath, groupKey, options);
     resource.uuid = project.generateUuid();
     resource.target = uuid;
     project.addToPbxBuildFileSection(resource);
@@ -122,6 +134,13 @@ function withRecollectWidget(config) {
       }
       for (const file of ['WidgetSnapshot.swift', 'PrivacyInfo.xcprivacy']) {
         fs.copyFileSync(path.join(source, 'ios', file), path.join(destination, file));
+      }
+      const assets = path.join(mod.modRequest.projectRoot, 'assets');
+      const artwork = path.join(destination, ARTWORK);
+      fs.rmSync(artwork, { recursive: true, force: true });
+      fs.cpSync(path.join(assets, 'art', 'motifs'), artwork, { recursive: true });
+      for (const file of FONT_FILES) {
+        fs.copyFileSync(path.join(assets, 'fonts', file), path.join(artwork, file));
       }
       return mod;
     },

@@ -22,7 +22,7 @@ import { api, type AccountDeletionRecovery } from './api';
 import { SyncEngine } from './sync';
 import { publishWidget, setWidgetOwner, type WidgetCard } from '../modules/recollect-widget';
 import { WidgetCoordinator } from './widget-coordinator';
-import { selectWidgetCard, widgetCardPreview, widgetReviewPool } from './widget-card';
+import { selectWidgetCard, widgetCardPreview, widgetReviewPool, widgetWeek } from './widget-card';
 import { createRefreshQueue, shareSnapshot } from './store-refresh';
 
 const widgets = new WidgetCoordinator({ publishWidget, setWidgetOwner });
@@ -116,10 +116,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         hasCards: next.cards.length > 0,
         updatedAt: new Date().toISOString(),
         reviewCards,
+        week: widgetWeek(next),
         topCard: first
           ? widgetCardPreview(
               first,
-              next.decks.find((d) => d.id === first.deckId)?.name ?? 'Your cards',
+              next.decks.find((d) => d.id === first.deckId) ?? {
+                id: first.deckId,
+                name: 'Your cards',
+              },
             )
           : null,
       })

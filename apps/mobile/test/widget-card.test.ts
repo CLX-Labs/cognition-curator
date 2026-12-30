@@ -5,6 +5,7 @@ import {
   selectWidgetCard,
   widgetCardPreview,
   widgetReviewPool,
+  widgetWeek,
   WIDGET_REVIEW_CARD_LIMIT,
 } from '../src/widget-card';
 
@@ -72,13 +73,30 @@ it('replaces a removed fallback, skips deleted or orphaned cards, and prioritize
 it('bounds multilingual card previews before the native widget payload limit without broken surrogates', () => {
   const preview = widgetCardPreview(
     { ...first, front: '😀'.repeat(20_000), back: '漢'.repeat(30_000) },
-    '🌱'.repeat(200),
+    { ...deck, name: '🌱'.repeat(200) },
   );
   expect(preview.question).toBe('😀'.repeat(500));
   expect(preview.answer).toBe('漢'.repeat(500));
   expect(preview.deckName).toBe('🌱'.repeat(100));
   expect(preview.id).toBe(first.id);
   expect(Buffer.byteLength(JSON.stringify(preview))).toBeLessThan(131_072);
+});
+
+it('carries the cover the app draws for the deck, whether a drawing or an emoji', () => {
+  const blue = { ...deck, color: '#1D47C9' };
+  expect(widgetCardPreview(first, blue).cover).toEqual({
+    ground: '#1D47C9',
+    deep: '#122E8C',
+    text: '#FFFFFF',
+    mark: '#A9C1FF',
+    detail: '#6E92F5',
+    motif: 'arches',
+    emoji: null,
+  });
+  expect(widgetCardPreview(first, { ...blue, icon: '🦊' }).cover).toMatchObject({
+    motif: null,
+    emoji: '🦊',
+  });
 });
 
 it('caches distinct live cards for daily rotation, including saved cards when their deck is paused', () => {
@@ -110,7 +128,7 @@ it('reserves bounded cache space for due cards before filling it with the saved-
   expect(pool.slice(0, 2).map((preview) => preview.id)).toEqual(['28', '29']);
   expect(pool.some((preview) => preview.id === '00')).toBe(true);
   expect(widgetReviewPool({ decks: [deck], cards: [first] }, [card('outside-library')]))
-    .toEqual([widgetCardPreview(first, deck.name)]);
+    .toEqual([widgetCardPreview(first, deck)]);
 });
 
 it('fits the entire rotation and legacy fallback under the native byte limit with worst-case escaped text', () => {
@@ -129,7 +147,16 @@ it('fits the entire rotation and legacy fallback under the native byte limit wit
     updatedAt: timestamp,
     topCard: reviewCards[0],
     reviewCards,
+    week: widgetWeek({ decks: [deck], cards, reviewSettings: null }),
   };
   expect(reviewCards).toHaveLength(WIDGET_REVIEW_CARD_LIMIT);
   expect(Buffer.byteLength(JSON.stringify(payload))).toBeLessThan(131_072);
+});
+
+it('dates the forecast by the local day it starts on', () => {
+  const now = new Date(2026, 9, 5, 23, 30);
+  const due = { ...first, schedule: { ...first.schedule, dueAt: new Date(2026, 9, 6, 0, 30).toISOString() } };
+  expect(
+    widgetWeek({ decks: [{ ...deck, isSilenced: false }], cards: [due], reviewSettings: null }, +now),
+  ).toEqual({ start: '2026-10-05', counts: [0, 1, 0, 0, 0, 0, 0] });
 });
